@@ -2,14 +2,14 @@
 
 <img src="docs/assets/logo-amancio.png" alt="Amancio Esquadrias — desde 1990" width="320">
 
-# Esquadro
+# Amancio Scan
 
 **Da planta à relação de esquadrias em minutos.**
 
-Sistema interno da Amancio Esquadrias para analisar projetos de arquitetura e deixar
-pronta a relação de esquadrias de alumínio para orçamento no W.Vetro.
+Sistema interno da Amancio Esquadrias que lê projetos de arquitetura e deixa pronta
+a relação de esquadrias de alumínio para orçamento no W.Vetro.
 
-`Status: planejamento` · `Nome provisório` · `Uso interno`
+`Status: design em aprovação` · `Custo zero` · `Uso interno`
 
 </div>
 
@@ -22,7 +22,7 @@ pronta a relação de esquadrias de alumínio para orçamento no W.Vetro.
 - [Como funciona](#como-funciona)
 - [Princípio: confirmado, estimado, conferir](#princípio-confirmado-estimado-conferir)
 - [Telas](#telas)
-- [Tecnologia proposta](#tecnologia-proposta)
+- [Tecnologia](#tecnologia)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Documentação](#documentação)
 - [Roteiro](#roteiro)
@@ -49,14 +49,14 @@ de errar.
    - código do projeto (J01, P01...)
    - ambiente
    - tipo e modelo (porta de giro, porta de correr, janela, porta-janela, fachada...)
-   - quantidade e medidas, dizendo se a medida é do **vão** ou da **esquadria**, sempre com unidade
+   - quantidade e medidas, dizendo se a medida é do **vão** ou da **esquadria**, em milímetros
    - vidro, acabamento e demais especificações
    - persiana integrada: sim, não ou não informado
    - imagem do modelo, recortada do projeto quando existir (ou marcada como ilustrativa)
    - observações para achar o modelo e lançar no W.Vetro
 4. **Estima** medidas que faltam, com base, faixa e grau de confiança.
 5. **Avalia a linha Suprema**: atende, não atende ou "avaliar", sempre com a fonte citada.
-6. **Mostra a origem** de cada informação (página e trecho do projeto).
+6. **Mostra a origem** de cada informação (arquivo, página e trecho do projeto).
 7. **Permite revisar**: corrigir, adicionar, remover e filtrar categorias.
 8. **Gera a relação** em PDF com a logo da Amancio, o cliente e o nº do orçamento,
    pronta para baixar ou imprimir.
@@ -75,6 +75,9 @@ flowchart LR
     H --> I[Lançamento manual<br/>no W.Vetro]
 ```
 
+Tudo roda no navegador. A leitura dos projetos usa o **Gemini do Google, no plano
+grátis**. Os dados ficam salvos no próprio computador, com backup em arquivo.
+
 A revisão humana é obrigatória. O sistema adianta o trabalho, quem decide é o orçamentista.
 
 ## Princípio: confirmado, estimado, conferir
@@ -83,8 +86,8 @@ Todo dado aparece com um selo. Isso vale na tela e no PDF impresso.
 
 | Selo | Significado | Exemplo |
 |---|---|---|
-| **Confirmado** | Está escrito no projeto. Mostra a página de origem. | `1,20 × 1,00 m (vão) — pág. 3, quadro de esquadrias` |
-| **Estimado** | Calculado pelo contexto. Mostra base, faixa e confiança. | `≈ 1,50 × 1,20 m (faixa 1,40–1,60) — confiança baixa, proporção da fachada` |
+| **Confirmado** | Está escrito no projeto. Mostra a página de origem. | `1.200 × 1.000 mm (vão) — pág. 3, quadro de esquadrias` |
+| **Estimado** | Calculado pelo contexto. Mostra base, faixa e confiança. | `1.400–1.600 × 1.100–1.300 mm — confiança baixa, proporção da fachada` |
 | **Conferir** | Falta dado ou há contradição. Não dá para afirmar nada. | `Material não informado — pode não ser alumínio` |
 
 > Medida estimada **nunca** sai como medida confirmada e precisa ser conferida
@@ -97,56 +100,59 @@ Todo dado aparece com um selo. Isso vale na tela e no PDF impresso.
 │ 1. Início       Promessa + área para soltar arquivos         │
 │ 2. Novo         Cliente · nº do orçamento · arquivos         │
 │ 3. Análise      Progresso por etapa                          │
-│ 4. Revisão      Página do projeto  │  Item extraído + selos  │
+│ 4. Revisão      Página do projeto  │  Itens com selos        │
 │                 (trecho destacado) │  editar · filtrar       │
 │ 5. Relação      Prévia do PDF · Baixar · Imprimir            │
-│    Ajustes      Regras Suprema · categorias · notas W.Vetro  │
+│    Ajustes      Chave Gemini · regras Suprema · backup       │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-## Tecnologia proposta
+## Tecnologia
 
-> Proposta inicial. As versões das bibliotecas são conferidas na hora da instalação.
+Tudo gratuito. Versões conferidas em 30/11/2026.
 
-| Parte | Escolha | Motivo |
-|---|---|---|
-| Aplicação | Next.js + TypeScript | Mesma base do site da Amancio; precisa de servidor para proteger a chave da IA |
-| Visual | Tailwind CSS + Motion + ícones Lucide | Marca igual à do site, animações suaves |
-| Leitura de PDF | `pdfjs-dist` | Renderiza páginas e recorta as imagens das esquadrias |
-| Análise | API Claude (Anthropic), leitura de PDF e imagem | Extrai os dados num formato fixo, com página de origem |
-| Validação | `zod` | Garante que todo item tenha os campos e selos esperados |
-| Tabela de revisão | TanStack Table | Filtros, ordenação e edição rápida |
-| Relação em PDF | `@react-pdf/renderer` | Um único layout para baixar e imprimir |
-| Dados | A definir (navegador ou banco na nuvem) | Depende de quantas pessoas usam o sistema |
+| Parte | Escolha |
+|---|---|
+| Base | Vite 8 · React 19 · TypeScript 7 · React Router 8 |
+| Visual | Tailwind CSS 4 · Motion 14 · Lucide |
+| Leitura dos projetos | Gemini API, plano grátis (`@google/genai` 3) |
+| PDF do projeto | `pdfjs-dist` 6 (páginas, miniaturas, recortes) |
+| Dados | IndexedDB no navegador (Dexie 4), com backup em arquivo |
+| Validação | Zod 4 |
+| Revisão | TanStack Table 9 |
+| Relação em PDF | `@react-pdf/renderer` 4 |
+| Testes | Vitest 5 · Playwright 1.65 |
+| Hospedagem | Cloudflare Pages, plano grátis |
 
 ## Estrutura do repositório
 
 ```
 amanciosoftware/
-├── README.md                  Este arquivo
-├── .gitignore                 O que nunca vai para o GitHub (chaves, projetos de clientes)
-├── .gitattributes             Padroniza quebras de linha
+├── README.md                     Este arquivo
+├── .gitignore                    O que nunca vai para o GitHub (chaves, projetos de clientes)
+├── .gitattributes                Padroniza quebras de linha
 └── docs/
-    ├── planejamento.md        Escopo, fluxo, modelo de dados e decisões
-    ├── pesquisa-tecnica.md    W.Vetro, linha Suprema e fontes consultadas
+    ├── pesquisa-tecnica.md       W.Vetro, linha Suprema e fontes consultadas
+    ├── superpowers/specs/        Documento de design
     └── assets/
-        └── logo-amancio.png   Logo oficial
+        └── logo-amancio.png      Logo oficial
 ```
 
-O código entra depois que o planejamento for aprovado. A estrutura de pastas
-prevista está em [docs/planejamento.md](docs/planejamento.md#estrutura-de-pastas-prevista).
+O código entra depois que o design for aprovado. A estrutura prevista está no
+[documento de design](docs/superpowers/specs/2026-11-30-amancio-scan-design.md#15-estrutura-de-pastas).
 
 ## Documentação
 
-- [Planejamento](docs/planejamento.md): escopo, fluxo, regras de estimativa, modelo de dados.
+- [Documento de design](docs/superpowers/specs/2026-11-30-amancio-scan-design.md):
+  arquitetura, análise com IA, estimativas, Suprema, modelo de dados, telas, PDF, testes.
 - [Pesquisa técnica](docs/pesquisa-tecnica.md): W.Vetro, linha Suprema, fontes.
 
 ## Roteiro
 
 - [x] Pesquisa inicial (W.Vetro, linha Suprema, logo)
-- [x] Proposta de estrutura e fluxo
-- [ ] Respostas às pendências
-- [ ] Documento de design aprovado
+- [x] Decisões: nome, custo zero, IA grátis, dados no navegador
+- [x] Documento de design
+- [ ] Design aprovado
 - [ ] Plano de execução
 - [ ] Base do sistema (marca, telas, envio de arquivos)
 - [ ] Análise com IA + revisão
@@ -156,14 +162,15 @@ prevista está em [docs/planejamento.md](docs/planejamento.md#estrutura-de-pasta
 
 ## Pendências
 
-| # | Pendência | Por que importa |
-|---|---|---|
-| 1 | Aprovar uso da API Claude (paga por análise) e criar a chave | Sem ela não há análise automática |
-| 2 | Quantas pessoas e computadores usam | Define se os dados ficam no navegador ou num banco |
-| 3 | Fornecedor de perfil e catálogo técnico atual da Suprema | As regras precisam de fonte oficial atual |
-| 4 | Print da tela de lançamento do W.Vetro | Ordem dos campos na relação |
-| 5 | 2 ou 3 projetos reais para teste | Única forma de validar a análise |
-| 6 | Nome definitivo (Esquadro, Prumo ou outro) | Marca do sistema |
+Nenhuma impede o início do desenvolvimento.
+
+| Pendência | Sem ela, o sistema... |
+|---|---|
+| Chave grátis do Gemini (Google AI Studio) | Funciona, menos a análise automática |
+| Catálogo técnico atual da Suprema do fornecedor | Mostra só "avaliar" na Suprema |
+| Print da tela de lançamento do W.Vetro | Usa a ordem de colunas padrão |
+| 2 ou 3 projetos reais | Fica testado só com projeto fictício |
+| Validação das medidas típicas | Usa a tabela de partida |
 
 ---
 

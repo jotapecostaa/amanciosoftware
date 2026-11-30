@@ -7,9 +7,22 @@
 
 - [W.Vetro](#wvetro)
 - [Linha Suprema](#linha-suprema)
+- [IA grátis: Gemini](#ia-grátis-gemini)
 - [Fontes](#fontes)
 
 ---
+
+## IA grátis: Gemini
+
+| Informação | Situação |
+|---|---|
+| Plano grátis sem cartão, com limites por minuto e por dia (variam por modelo, aparecem no AI Studio) | Confirmado (documentação Google) |
+| Lê PDF com texto, imagens, desenhos e tabelas: até 50 MB e 1.000 páginas por arquivo | Confirmado |
+| Devolve resposta em formato fixo (JSON Schema) | Confirmado |
+| Devolve caixas de objetos em imagens, coordenadas de 0 a 1000 | Confirmado |
+| SDK oficial em JavaScript funciona no navegador com chave | Confirmado (repositório `googleapis/js-genai`) |
+| No plano grátis, o Google usa o conteúdo enviado para melhorar produtos e revisores humanos podem ler | Confirmado (termos do Gemini API) |
+| Arquivos enviados pelo Files API ficam guardados 48 h | Confirmado |
 
 ## W.Vetro
 
@@ -68,6 +81,11 @@ atual do fornecedor de perfil da Amancio**. Até lá, a avaliação da Suprema s
 | Fonte | Endereço | Tipo |
 |---|---|---|
 | W.Vetro (site oficial) | https://wvetro.com.br/ | Oficial |
+| Gemini: leitura de documentos | https://ai.google.dev/gemini-api/docs/document-processing | Oficial |
+| Gemini: leitura de imagens e caixas | https://ai.google.dev/gemini-api/docs/image-understanding | Oficial |
+| Gemini: resposta em formato fixo | https://ai.google.dev/gemini-api/docs/structured-output | Oficial |
+| Gemini: termos do plano grátis | https://ai.google.dev/gemini-api/terms | Oficial |
+| SDK JavaScript do Gemini | https://github.com/googleapis/js-genai | Oficial |
 | Catálogo técnico Suprema, Alcoa, GMPE 009 AGO 04 | https://fgesquadriasdealuminio.com/catalogo-tecnico-suprema.pdf.pdf | Oficial, 2004 |
 | Dimensões limites da Linha Suprema | https://fgesquadriasdealuminio.com/blog/dimensoes-limites-da-linha-suprema/ | Não oficial |
 | Perfis Linha Suprema (Poliformas) | https://www.poliformas.com.br/wp-content/uploads/2025/07/Linha-Suprema.pdf | Fabricante, lista de perfis |
