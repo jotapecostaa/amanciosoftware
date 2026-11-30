@@ -1,5 +1,5 @@
 # ------------------------------------------------------------
-# Segredos — NUNCA versionar (o repositório é público)
+# Segredos — NUNCA versionar, mesmo com o repositório privado
 # ------------------------------------------------------------
 .env
 .env.*
