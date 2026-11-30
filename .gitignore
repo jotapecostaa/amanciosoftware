@@ -48,3 +48,9 @@ desktop.ini
 .claude/settings.local.json
 .vercel/
 .wrangler/
+
+# Testes
+test-results/
+playwright-report/
+tests/e2e/capturas/
+.superpowers/

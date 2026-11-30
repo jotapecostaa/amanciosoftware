@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none">
+  <!-- Quadro da marca Amancio (mesmo traço do logo oficial) em marinho e verde. -->
+  <rect width="44" height="44" rx="9" fill="#001C51"/>
+  <rect x="7" y="7" width="30" height="30" stroke="#E7F1EF" stroke-width="2.4"/>
+  <path d="M13 21V13h8M23 21V13h8M13 31v-8h8M23 31v-8h8" stroke="#18BC9C" stroke-width="3"/>
+</svg>

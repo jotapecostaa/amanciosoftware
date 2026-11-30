@@ -1,0 +1,51 @@
+/*
+ * Estilos globais: Tailwind, fonte, tokens e comportamento base da página.
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "./tokens.css";
+
+/* Variante `escuro:` para ajustes pontuais no tema escuro. */
+@custom-variant escuro (&:where([data-theme="escuro"], [data-theme="escuro"] *));
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-fundo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+  ::selection {
+    background: var(--color-acao);
+    color: var(--color-acao-texto);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-destaque);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  /* Troca de tema sem flash: cores mudam suave, exceto com movimento reduzido. */
+  body,
+  header {
+    transition:
+      background-color 250ms var(--ease-suave),
+      color 250ms var(--ease-suave);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

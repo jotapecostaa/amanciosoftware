@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="Amancio Scan — da planta à relação de esquadrias em minutos." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Amancio Scan</title>
+    <!--
+      Aplica o tema antes do primeiro desenho da página, para não piscar.
+      Mesma lógica de src/lib/tema.ts (chave "amancio-scan.tema").
+    -->
+    <script>
+      (function () {
+        var t = "sistema";
+        try { t = localStorage.getItem("amancio-scan.tema") || "sistema"; } catch (e) {}
+        if (t !== "claro" && t !== "escuro") {
+          t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+        }
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
