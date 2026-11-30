@@ -238,6 +238,7 @@ interface Campo<T> {
   base?: string;                                // obrigatório se "estimado"
   confianca?: "alta" | "media" | "baixa";
   faixa?: [T, T];                               // obrigatório se confiança baixa
+  manual?: boolean;                             // true = editado pela pessoa na revisão
 }
 
 interface Medida {
@@ -279,7 +280,8 @@ interface Projeto {
 }
 ```
 
-Regras de consistência, testadas no código: `confirmado` sem `origem` é inválido;
+Regras de consistência, testadas no código: `confirmado` sem `origem` é inválido
+(exceto `manual: true`, quando a própria pessoa digitou o valor);
 `estimado` sem `base` é inválido; confiança `baixa` sem `faixa` é inválido.
 
 ## 11. Telas e experiência
@@ -295,8 +297,14 @@ Regras de consistência, testadas no código: `confirmado` sem `origem` é invá
 
 **Direção visual** [decisão]
 
-- Tema **claro e leve**. Cores da marca: verde `#18BC9C` (ação, destaque) e marinho
-  `#001C51` (títulos, cabeçalho). Tokens no CSS, nunca cor solta.
+- **Tema claro e tema escuro** (pedido do cliente). Abre no tema do sistema
+  operacional; botão no topo troca e a escolha fica salva. O escuro reaproveita a
+  paleta medida do site (fundo `#0A1013`, superfície `#10171B`, texto `#E7F1EF`).
+  Cores da marca: verde `#18BC9C` (ação, destaque) e marinho `#001C51`.
+  Tokens no CSS para os dois temas, nunca cor solta. Contraste AA nos dois.
+- O **PDF da relação é sempre claro** (impressão), independente do tema da tela.
+- **Logo** em SVG (traço do quadro da marca, vindo do site) no topo, no favicon, na
+  tela inicial e no PDF; versão clara para o tema escuro.
 - Fonte DM Sans (a mesma do site), números tabulares nas medidas.
 - Ícones Lucide, traço fino. Selos com **ícone + texto**, não só cor.
 - Fotos reais de obra da Amancio (do projeto do site) só na tela inicial.
