@@ -1,0 +1,50 @@
+# ------------------------------------------------------------
+# Segredos — NUNCA versionar (o repositório é público)
+# ------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ------------------------------------------------------------
+# Projetos de clientes — ficam só na máquina, nunca no GitHub
+# ------------------------------------------------------------
+projetos/
+clientes/
+uploads/
+*.dwg
+
+# ------------------------------------------------------------
+# Dependências e builds (Node / Next.js)
+# ------------------------------------------------------------
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# ------------------------------------------------------------
+# Logs
+# ------------------------------------------------------------
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------
+# Sistema e editores
+# ------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ------------------------------------------------------------
+# Ferramentas locais
+# ------------------------------------------------------------
+.claude/settings.local.json
+.vercel/
+.wrangler/
