@@ -5,13 +5,13 @@
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Botao } from "../../components/ui/Botao";
-import { CLASSE_ENTRADA } from "../../components/ui/Campo";
+import { CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { gravarAjuste } from "../../lib/db/repositorio";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
 
-const ENTRADA = `${CLASSE_ENTRADA} min-h-10 text-sm tabular-nums`;
+const ENTRADA = `${CLASSE_ENTRADA_COMPACTA} tabular-nums`;
 const salvar = (lista: MedidaTipica[]) => void gravarAjuste("regras.medidas", lista);
 
 export function EditorMedidas({ inicial }: { inicial: MedidaTipica[] }) {

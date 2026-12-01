@@ -31,3 +31,11 @@ export function contarParaConferir(itens: Esquadria[]): number {
 }
 
 export { ordenarItens } from "../../lib/dominio/ordem";
+
+/** Próximo item da relação com algo a conferir, depois do atual (dá a volta na lista). */
+export function proximoAConferir(itens: Esquadria[], atualId: string | null): Esquadria | null {
+  const pendentes = (e: Esquadria) => e.incluido && precisaConferir(e);
+  const i = itens.findIndex((e) => e.id === atualId);
+  const ordem = [...itens.slice(i + 1), ...itens.slice(0, i + 1)];
+  return ordem.find(pendentes) ?? null;
+}

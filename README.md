@@ -43,10 +43,13 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    confiança e faixa. Nunca como medida confirmada.
 5. **Avalia a linha Suprema** por regra cadastrada com fonte. Sem fonte confiável: **avaliar**.
 6. **Mostra a origem** de cada dado: arquivo, página e trecho, com a região destacada.
-7. **Revisão:** corrigir, confirmar estimativas, adicionar, remover, tirar categorias
-   inteiras da relação, recortar o desenho à mão. Atalhos `J` `K` `E` `X`.
-8. **Relação em PDF** com a logo, cliente e nº do orçamento. **Baixar** ou **imprimir**
-   (o mesmo arquivo).
+7. **Revisão:** barra de conferência, **Próximo a conferir**, **Confirmar item** (aceita
+   as estimativas de uma vez), corrigir, adicionar, remover e tirar da relação com
+   **Desfazer**, categorias inteiras fora da relação, **zoom** na página (Ctrl + roda,
+   duplo clique, "Ver destaque"), recorte à mão e **Copiar para o W.Vetro** (linha pronta
+   para colar). Atalhos: `J` `K` `N` `E` `X` `Esc` `?`.
+8. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
+   **Imprimir** (o mesmo arquivo) e **Baixar planilha** (CSV que abre no Excel).
 
 ## Como funciona
 
@@ -110,26 +113,55 @@ npm run e2e          # testes ponta a ponta (Chrome)
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run check` | Lint, tipos, testes unitários e build: tudo precisa passar |
 | `npm run e2e` | Testes no navegador, incluindo todas as larguras, os dois temas e acessibilidade |
+| `npm run e2e:producao` | Os fluxos principais na versão de produção (como no Cloudflare) |
+| `npm run deploy` | Confere tudo e publica no Cloudflare Pages (precisa de `npx wrangler login`) |
 | `node scripts/gerar-fixture.mjs` | Regera o projeto fictício de testes |
 | `node scripts/capturar.mjs <url> <pasta> 375:claro 1440:escuro` | Captura telas para conferência |
 
 ## Publicar no Cloudflare Pages
 
-O app é um site estático: o plano grátis do Cloudflare Pages basta.
+O app é um site estático: o **plano grátis** do Cloudflare Pages basta. Testado na
+versão de produção (`npm run e2e:producao`). Escolha **um** dos dois caminhos.
 
-1. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git**.
-2. Repositório `jotapecostaa/amanciosoftware`, branch `main`.
-3. Configuração:
+### Caminho A — pelo painel, ligado ao GitHub (recomendado)
+
+Cada `git push` na `main` publica sozinho.
+
+1. Entre em [dash.cloudflare.com](https://dash.cloudflare.com) (crie a conta grátis se não tiver).
+2. **Workers & Pages → Create → Pages → Connect to Git**.
+3. Autorize o GitHub e escolha o repositório **jotapecostaa/amanciosoftware**
+   (privado funciona: dê acesso a ele quando o GitHub perguntar).
+4. Configuração do build:
 
 | Campo | Valor |
 |---|---|
-| Framework preset | None |
+| Production branch | `main` |
+| Framework preset | **None** |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
-| Variável `NODE_VERSION` | `24` |
+| Variável de ambiente | `NODE_VERSION` = `24` |
 
-`public/_headers` deixa o site fora do Google (`noindex`) e com cache longo nos arquivos.
-Sem `404.html`, o Pages entrega o app em qualquer endereço (as rotas funcionam ao recarregar).
+5. **Save and Deploy**. Em ~1 minuto o endereço fica pronto: `https://amancio-scan.pages.dev`
+   (ou o nome que o Cloudflare sugerir).
+6. Abra o endereço, vá em **Ajustes** e cole a chave grátis do Gemini.
+
+### Caminho B — pela linha de comando
+
+```bash
+npx wrangler login     # uma vez: abre o navegador para entrar na conta Cloudflare
+npm run deploy         # confere tudo (lint, tipos, testes, build) e publica dist/
+```
+
+### Depois de publicar
+
+- **Domínio próprio (opcional):** no projeto do Pages, **Custom domains → Set up a custom
+  domain** (ex.: `scan.amancioesquadrias.com.br`).
+- **Restringir acesso (opcional, grátis):** **Zero Trust → Access → Applications** e libere
+  só os e-mails da Amancio. Sem isso, quem tiver o endereço abre o app (os dados ficam
+  no navegador de cada um, não no servidor).
+- `public/_headers` já deixa o site fora do Google (`noindex`) e com cache longo nos arquivos.
+  Sem `404.html`, o Pages entrega o app em qualquer endereço (recarregar uma tela funciona).
+- **Os dados ficam no navegador de cada computador.** Ao trocar de PC, use **Ajustes → Backup**.
 
 ## Estrutura do código
 
@@ -165,6 +197,11 @@ docs/                       Design, plano, pesquisa técnica
 
 Todo arquivo começa com um comentário dizendo o que faz.
 
+**Marca:** a logo foi conferida com a oficial da Amancio Esquadrias (Joinville-SC):
+quadro e cantos em ardósia `#3D5469`, "Amancio" em marinho `#001C51`, "ESQUADRIAS" em
+ardósia e "desde 1990" em verde `#18BC9C`. O topo usa a versão vetorial; o rodapé e o PDF
+usam a imagem oficial (`public/marca/logo-amancio.*`).
+
 ## Tecnologia
 
 Tudo gratuito. Versões fixas no `package.json`.
@@ -172,7 +209,7 @@ Tudo gratuito. Versões fixas no `package.json`.
 | Parte | Escolha |
 |---|---|
 | Base | Vite 8 · React 19 · TypeScript 6 · React Router 8 |
-| Visual | Tailwind CSS 4 · Lucide · DM Sans |
+| Visual | Tailwind CSS 4 · Lucide · DM Sans · View Transitions (troca de tela suave) |
 | Leitura dos projetos | Gemini API, plano grátis (`@google/genai` 3) |
 | PDF do projeto | `pdfjs-dist` 6 |
 | Dados | IndexedDB (Dexie 4), backup em JSON |
@@ -183,11 +220,12 @@ Tudo gratuito. Versões fixas no `package.json`.
 
 ## Testes
 
-- **101 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
+- **108 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
   `1.200 x 1.000 mm`...), Suprema, cruzamento, banco e backup, análise com retomada
   após limite diário, resposta inválida da IA, geração e leitura do PDF.
-- **19+ testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
-  revisão (edição, categorias, atalhos, celular), relação (baixar e imprimir), ajustes.
+- **31 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
+  revisão (edição, desfazer, próximo a conferir, zoom, copiar, atalhos, celular),
+  relação (PDF, planilha, imprimir), ajustes, início. 17 deles também na versão de produção.
 - **Varredura completa:** 5 telas × 320/375/768/1024/1440 px × tema claro e escuro, sem
   rolagem lateral nem erro no console, e checagem de acessibilidade (axe, WCAG AA).
 

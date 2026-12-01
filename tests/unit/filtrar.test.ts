@@ -2,7 +2,7 @@
  * Filtros e ordem da lista da revisão.
  */
 import { describe, expect, it } from "vitest";
-import { contarParaConferir, filtrarItens, ordenarItens, type FiltroRevisao } from "../../src/app/revisao/filtrar";
+import { contarParaConferir, filtrarItens, ordenarItens, proximoAConferir, type FiltroRevisao } from "../../src/app/revisao/filtrar";
 import type { Tipo } from "../../src/lib/dominio/tipos";
 import { campoOk, esquadria } from "./fabrica";
 
@@ -40,5 +40,17 @@ describe("ordenarItens", () => {
     const j2 = esquadria({ codigo: campoOk("J2") });
     const sem = esquadria({ codigo: { valor: null, status: "conferir", base: "?" } });
     expect(ordenarItens([sem, j10, p01, j2]).map((e) => e.codigo.valor)).toEqual(["J2", "J10", "P01", null]);
+  });
+});
+
+describe("proximoAConferir", () => {
+  it("acha o próximo item da relação com algo a conferir, dando a volta na lista", () => {
+    const a = esquadria({ codigo: campoOk("A") });
+    const b = esquadria({ codigo: campoOk("B"), vidro: { valor: null, status: "conferir", base: "?" } });
+    const c = esquadria({ codigo: campoOk("C") });
+    const d = esquadria({ codigo: campoOk("D"), incluido: false, vidro: { valor: null, status: "conferir", base: "?" } });
+    expect(proximoAConferir([a, b, c, d], a.id)?.id).toBe(b.id);
+    expect(proximoAConferir([a, b, c, d], b.id)?.id).toBe(b.id); // só ele pendente: volta nele
+    expect(proximoAConferir([a, c], a.id)).toBeNull();
   });
 });

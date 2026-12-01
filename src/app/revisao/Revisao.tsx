@@ -1,29 +1,32 @@
 /**
  * Tela de Revisão: o coração do Amancio Scan.
  *
- * Desktop: página do projeto à esquerda (com o trecho destacado), lista de
+ * Desktop: página do projeto à esquerda (trecho destacado, zoom), lista de
  * esquadrias à direita com o editor aberto no item selecionado.
  * Celular: abas "Itens | Página".
- * Atalhos: J/K navegam, E abre o editor, X tira/põe na relação, Esc fecha.
+ * Barra de conferência mostra quantos itens já estão prontos; "Próximo a conferir"
+ * leva direto ao que falta. Tirar da relação e remover têm "Desfazer".
  */
-import { FileText, ListChecks, Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { FileText, Keyboard, ListChecks, Plus, ScanSearch } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router";
+import { useAviso } from "../../components/ui/Avisos";
 import { Botao } from "../../components/ui/Botao";
-import { DialogoConfirmar } from "../../components/ui/Dialogo";
+import { Dialogo } from "../../components/ui/Dialogo";
 import { Vazio } from "../../components/ui/Vazio";
 import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
 import { banco } from "../../lib/db/banco";
 import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
-import type { Caixa, Esquadria, Origem, Tipo } from "../../lib/dominio/tipos";
+import { ROTULO_TIPO, type Caixa, type Esquadria, type Origem, type Tipo } from "../../lib/dominio/tipos";
 import { recortar } from "../../lib/pdf/recortar";
 import type { RegraSuprema } from "../../lib/regras/suprema";
 import { novoItemManual } from "./edicao";
 import { EditorItem } from "./EditorItem";
-import { contarParaConferir, filtrarItens, ordenarItens, type FiltroRevisao } from "./filtrar";
+import { contarParaConferir, filtrarItens, ordenarItens, proximoAConferir, type FiltroRevisao } from "./filtrar";
 import { Filtros } from "./Filtros";
 import { ListaItens } from "./ListaItens";
+import { LISTA_ATALHOS, useAtalhos } from "./useAtalhos";
 import { VisorPagina } from "./VisorPagina";
 
 type Aba = "itens" | "pagina";
@@ -31,12 +34,12 @@ type Aba = "itens" | "pagina";
 /** Origem que o visor mostra quando a pessoa não escolheu outra: imagem, medida ou código. */
 const origemPadrao = (e: Esquadria): Origem | undefined => e.imagem.origem ?? e.medida.origem ?? e.codigo.origem;
 
-const ehCampoDeTexto = (alvo: EventTarget | null) =>
-  alvo instanceof HTMLElement && (alvo.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName));
+const nomeDoItem = (e: Esquadria) => e.codigo.valor ?? "Item";
 
 export function Revisao() {
   const { id = "" } = useParams();
   const { search } = useLocation();
+  const avisar = useAviso();
   // null = projeto não existe; undefined = ainda carregando.
   const projeto = useConsulta(async () => (await repo.lerProjeto(id)) ?? null, [id]);
   const itensBrutos = useConsulta(() => repo.listarItens(id), [id]);
@@ -49,7 +52,7 @@ export function Revisao() {
   const [aba, setAba] = useState<Aba>("itens");
   const [foco, setFoco] = useState<{ origem: Origem; trecho?: string } | null>(null);
   const [modoRecorte, setModoRecorte] = useState(false);
-  const [removendo, setRemovendo] = useState<Esquadria | null>(null);
+  const [ajuda, setAjuda] = useState(false);
 
   const todos = useMemo(() => ordenarItens(itensBrutos ?? []), [itensBrutos]);
   const visiveis = useMemo(() => filtrarItens(todos, filtro), [todos, filtro]);
@@ -58,29 +61,57 @@ export function Revisao() {
 
   const salvar = (e: Esquadria) => repo.salvarItens(id, [e]);
 
-  // Atalhos de teclado (fora de campos de texto).
-  useEffect(() => {
-    function tecla(ev: KeyboardEvent) {
-      if (ev.ctrlKey || ev.metaKey || ev.altKey || ehCampoDeTexto(ev.target)) return;
-      const i = selecionado ? visiveis.indexOf(selecionado) : -1;
-      const ir = (j: number) => {
-        const alvo = visiveis[Math.max(0, Math.min(visiveis.length - 1, j))];
-        if (!alvo) return;
-        setSelecionadoId(alvo.id);
-        setFoco(null);
-        document.getElementById(`item-${alvo.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      };
-      const t = ev.key.toLowerCase();
-      if (t === "j") ir(i + 1);
-      else if (t === "k") ir(i - 1);
-      else if (t === "e" && selecionado) setAberto(true);
-      else if (t === "x" && selecionado) void salvar({ ...selecionado, incluido: !selecionado.incluido });
-      else if (ev.key === "Escape") setAberto(false);
-      else return;
-      ev.preventDefault();
+  /** Seleciona um item e rola a lista até ele. */
+  function selecionar(alvo: Esquadria | undefined | null, abrir = aberto) {
+    if (!alvo) return;
+    setSelecionadoId(alvo.id);
+    setAberto(abrir);
+    setFoco(null);
+    setModoRecorte(false);
+    requestAnimationFrame(() => document.getElementById(`item-${alvo.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+
+  function irParaProximoAConferir() {
+    const alvo = proximoAConferir(todos, selecionado?.id ?? null);
+    if (!alvo) {
+      avisar({ texto: "Nada a conferir. A relação está pronta." });
+      return;
     }
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    if (!visiveis.includes(alvo)) setFiltro({ vista: "todos", busca: "" });
+    selecionar(alvo, true);
+    setAba("itens");
+  }
+
+  async function alternarRelacao(e: Esquadria) {
+    await salvar({ ...e, incluido: !e.incluido });
+    avisar({
+      texto: e.incluido ? `${nomeDoItem(e)} saiu da relação.` : `${nomeDoItem(e)} voltou para a relação.`,
+      acao: { rotulo: "Desfazer", executar: () => void salvar(e) },
+    });
+  }
+
+  async function remover(e: Esquadria) {
+    await repo.removerItem(e.id);
+    avisar({ texto: `${nomeDoItem(e)} removido.`, acao: { rotulo: "Desfazer", executar: () => void salvar(e) } });
+  }
+
+  async function alternarCategoria(tipo: Tipo, incluir: boolean) {
+    const antes = todos.filter((e) => e.tipo.valor === tipo);
+    await banco.itens.bulkPut(antes.map((e) => ({ ...e, incluido: incluir })));
+    avisar({
+      texto: `${ROTULO_TIPO[tipo]}: ${incluir ? "de volta na relação" : "fora da relação"}.`,
+      acao: { rotulo: "Desfazer", executar: () => void banco.itens.bulkPut(antes) },
+    });
+  }
+
+  useAtalhos({
+    proximo: () => selecionar(visiveis[(selecionado ? visiveis.indexOf(selecionado) : -1) + 1]),
+    anterior: () => selecionar(visiveis[Math.max(0, (selecionado ? visiveis.indexOf(selecionado) : 0) - 1)]),
+    proximoAConferir: irParaProximoAConferir,
+    abrir: () => selecionado && setAberto(true),
+    alternarRelacao: () => selecionado && void alternarRelacao(selecionado),
+    fechar: () => setAberto(false),
+    ajuda: () => setAjuda(true),
   });
 
   if (projeto === undefined || itensBrutos === undefined) {
@@ -94,15 +125,16 @@ export function Revisao() {
     );
   }
 
-  const naRelacao = todos.filter((e) => e.incluido).length;
+  const naRelacao = todos.filter((e) => e.incluido);
   const paraConferir = contarParaConferir(todos);
+  const prontos = naRelacao.length - paraConferir;
+  const fracao = naRelacao.length ? prontos / naRelacao.length : 0;
   const origemVisor = foco?.origem ?? (selecionado ? origemPadrao(selecionado) : undefined);
   const paginaVisor = paginas?.find((p) => origemVisor && p.arquivoId === origemVisor.arquivoId && p.numero === origemVisor.pagina);
   const nomeArquivo = projeto.arquivos.find((a) => a.id === origemVisor?.arquivoId)?.nome ?? "";
+  const origemImagem = selecionado?.imagem.origem;
   const caixaVisor =
-    selecionado?.imagem.origem?.caixa && paginaVisor && selecionado.imagem.origem.pagina === paginaVisor.numero && selecionado.imagem.origem.arquivoId === paginaVisor.arquivoId
-      ? selecionado.imagem.origem.caixa
-      : undefined;
+    origemImagem?.caixa && paginaVisor && origemImagem.pagina === paginaVisor.numero && origemImagem.arquivoId === paginaVisor.arquivoId ? origemImagem.caixa : undefined;
 
   async function definirRecorte(caixa: Caixa) {
     if (!selecionado || !paginaVisor) return;
@@ -113,11 +145,7 @@ export function Revisao() {
       editadoPorPessoa: true,
     });
     setModoRecorte(false);
-  }
-
-  async function alternarCategoria(tipo: Tipo, incluir: boolean) {
-    const doTipo = todos.filter((e) => e.tipo.valor === tipo).map((e) => ({ ...e, incluido: incluir }));
-    await banco.itens.bulkPut(doTipo);
+    avisar({ texto: "Recorte salvo." });
   }
 
   async function adicionarItem() {
@@ -129,43 +157,56 @@ export function Revisao() {
     setAba("itens");
   }
 
-  const visor = (
-    <VisorPagina
-      pagina={paginaVisor}
-      nomeArquivo={nomeArquivo}
-      caixa={caixaVisor}
-      trecho={foco?.trecho}
-      modoRecorte={modoRecorte}
-      aoDefinirCaixa={definirRecorte}
-      aoSairDoRecorte={() => setModoRecorte(false)}
-    />
-  );
-
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-medium tracking-tight">Revisão</h1>
           <p className="mt-1 truncate text-suave">
             {projeto.cliente} · Orçamento {projeto.numeroOrcamento}
           </p>
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <span className="font-semibold tabular-nums">{naRelacao} na relação</span>
-            <span className={`tabular-nums ${paraConferir ? "font-medium text-estimado" : "text-suave"}`}>{paraConferir} para conferir</span>
-          </p>
+          {/* Barra de conferência */}
+          <div className="mt-4 max-w-md">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+              <span>
+                <span className="font-semibold tabular-nums">{naRelacao.length} na relação</span>
+                <span className={`ml-3 tabular-nums ${paraConferir ? "font-medium text-estimado" : "text-confirmado"}`}>
+                  {paraConferir ? `${paraConferir} para conferir` : "tudo conferido"}
+                </span>
+              </span>
+              <span className="text-xs text-suave tabular-nums">
+                {prontos} de {naRelacao.length} prontos
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-superficie-2" role="progressbar" aria-label="Itens conferidos" aria-valuenow={prontos} aria-valuemin={0} aria-valuemax={naRelacao.length}>
+              <div className="h-full rounded-full bg-acao transition-[width] duration-500 ease-suave" style={{ width: `${fracao * 100}%` }} />
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Botao variante="secundario" Icone={ScanSearch} onClick={irParaProximoAConferir} disabled={paraConferir === 0} title="Atalho: N">
+            Próximo a conferir
+          </Botao>
           <Botao variante="secundario" Icone={Plus} onClick={adicionarItem}>
             Adicionar item
           </Botao>
-          <Botao Icone={ListChecks} para={`/projeto/${id}/relacao${search}`} disabled={naRelacao === 0}>
+          <Botao Icone={ListChecks} para={`/projeto/${id}/relacao${search}`} disabled={naRelacao.length === 0}>
             Gerar relação
           </Botao>
         </div>
       </header>
 
-      <div className="mt-6">
-        <Filtros itens={todos} filtro={filtro} aoMudarFiltro={setFiltro} aoAlternarCategoria={alternarCategoria} />
+      <div className="mt-6 flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <Filtros itens={todos} filtro={filtro} aoMudarFiltro={setFiltro} aoAlternarCategoria={alternarCategoria} />
+        </div>
+        <button
+          type="button"
+          onClick={() => setAjuda(true)}
+          className="hidden h-11 shrink-0 items-center gap-2 rounded-full border border-linha bg-superficie px-4 text-sm font-medium text-suave transition-colors hover:text-texto lg:flex"
+        >
+          <Keyboard className="size-4" aria-hidden /> Atalhos <kbd className="rounded bg-superficie-2 px-1.5 text-xs">?</kbd>
+        </button>
       </div>
 
       {/* Abas só no celular/tablet */}
@@ -185,7 +226,18 @@ export function Revisao() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
-        <div className={`lg:sticky lg:top-20 ${aba === "pagina" ? "" : "max-lg:hidden"}`}>{visor}</div>
+        <div className={`lg:sticky lg:top-20 ${aba === "pagina" ? "" : "max-lg:hidden"}`}>
+          <VisorPagina
+            key={paginaVisor?.id ?? "sem-pagina"}
+            pagina={paginaVisor}
+            nomeArquivo={nomeArquivo}
+            caixa={caixaVisor}
+            trecho={foco?.trecho}
+            modoRecorte={modoRecorte}
+            aoDefinirCaixa={definirRecorte}
+            aoSairDoRecorte={() => setModoRecorte(false)}
+          />
+        </div>
 
         <div className={aba === "itens" ? "" : "max-lg:hidden"}>
           {visiveis.length === 0 ? (
@@ -196,13 +248,11 @@ export function Revisao() {
               selecionadoId={selecionado?.id ?? null}
               aberto={aberto}
               aoClicar={(itemId) => {
-                setFoco(null);
-                setModoRecorte(false);
-                if (itemId === selecionado?.id) setAberto((v) => !v);
-                else {
-                  setSelecionadoId(itemId);
-                  setAberto(true);
-                }
+                if (itemId === selecionado?.id) {
+                  setAberto((v) => !v);
+                  setFoco(null);
+                  setModoRecorte(false);
+                } else selecionar(visiveis.find((e) => e.id === itemId), true);
               }}
               editor={(e) => (
                 <EditorItem
@@ -218,7 +268,8 @@ export function Revisao() {
                     setModoRecorte(true);
                     setAba("pagina");
                   }}
-                  aoRemover={() => setRemovendo(e)}
+                  aoAlternarRelacao={() => void alternarRelacao(e)}
+                  aoRemover={() => void remover(e)}
                 />
               )}
             />
@@ -226,18 +277,18 @@ export function Revisao() {
         </div>
       </div>
 
-      <DialogoConfirmar
-        aberto={removendo !== null}
-        titulo="Remover este item?"
-        rotuloConfirmar="Remover"
-        aoFechar={() => setRemovendo(null)}
-        aoConfirmar={async () => {
-          if (removendo) await repo.removerItem(removendo.id);
-          setRemovendo(null);
-        }}
-      >
-        {removendo?.codigo.valor ?? "O item"} sai da revisão e da relação. Para só tirar da relação, use “Tirar da relação”.
-      </DialogoConfirmar>
+      <Dialogo aberto={ajuda} titulo="Atalhos do teclado" aoFechar={() => setAjuda(false)}>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5">
+          {LISTA_ATALHOS.map(([tecla, acao]) => (
+            <div key={tecla} className="contents">
+              <dt>
+                <kbd className="inline-flex min-w-8 justify-center rounded-md border border-linha bg-superficie-2 px-2 py-0.5 text-xs font-semibold text-texto">{tecla}</kbd>
+              </dt>
+              <dd className="text-texto">{acao}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialogo>
     </section>
   );
 }

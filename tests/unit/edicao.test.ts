@@ -3,7 +3,7 @@
  * aceitar uma estimativa confirma sem mudar o valor; medida nova reavalia a Suprema.
  */
 import { describe, expect, it } from "vitest";
-import { aceitarCampo, editarCampo, novoItemManual } from "../../src/app/revisao/edicao";
+import { aceitarCampo, confirmarItem, editarCampo, novoItemManual } from "../../src/app/revisao/edicao";
 import type { RegraSuprema } from "../../src/lib/regras/suprema";
 import { comMedida, esquadria } from "./fabrica";
 
@@ -43,5 +43,20 @@ describe("novoItemManual", () => {
     expect(e.incluido).toBe(true);
     expect(e.codigo.status).toBe("conferir");
     expect(e.imagem.tipo).toBe("ilustrativa");
+  });
+});
+
+describe("confirmarItem", () => {
+  it("confirma todos os campos com valor e deixa os vazios em 'conferir'", () => {
+    const e = esquadria({
+      medida: comMedida(1200, 1000, "estimado"),
+      persiana: { valor: "nao", status: "estimado", base: "observação", confianca: "alta" },
+      vidro: { valor: null, status: "conferir", base: "não informado" },
+    });
+    const r = confirmarItem(e, [regra]);
+    expect(r.medida.status).toBe("confirmado");
+    expect(r.persiana.status).toBe("confirmado");
+    expect(r.vidro.status).toBe("conferir");
+    expect(r.editadoPorPessoa).toBe(true);
   });
 });

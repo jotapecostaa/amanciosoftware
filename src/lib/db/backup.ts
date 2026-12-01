@@ -5,6 +5,7 @@
  * Blob na importação. A chave do Gemini NÃO vai no backup: o arquivo pode ser
  * copiado para outro lugar, e a chave se digita de novo em Ajustes.
  */
+import { base64ParaBlob, blobParaBase64 } from "../arquivos/base64";
 import { banco } from "./banco";
 
 const ASSINATURA = "amancio-scan-backup";
@@ -14,22 +15,6 @@ const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave"]);
 interface BlobSerializado {
   __blob: string;
   tipo: string;
-}
-
-async function blobParaBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binario = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binario);
-}
-
-function base64ParaBlob(base64: string, tipo: string): Blob {
-  const binario = atob(base64);
-  const bytes = new Uint8Array(binario.length);
-  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-  return new Blob([bytes], { type: tipo });
 }
 
 /** Troca todo Blob (em qualquer profundidade) por { __blob, tipo }. */

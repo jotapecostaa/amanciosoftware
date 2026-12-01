@@ -34,15 +34,12 @@ test("envia o projeto fictício, recusa o arquivo grande e chega na revisão com
   await page.getByRole("button", { name: "Analisar projeto" }).click();
   await page.waitForURL(/\/projeto\/.+\/revisao/, { timeout: 20_000 });
 
-  const id = page.url().split("/projeto/")[1]!.split("/")[0]!;
-  const itens = await page.evaluate(async (projetoId) => {
-    const caminho = "/src/lib/db/repositorio.ts";
-    const repo = (await import(caminho)) as typeof import("../../src/lib/db/repositorio");
-    return (await repo.listarItens(projetoId)).map((e) => ({ codigo: e.codigo.valor, incluido: e.incluido }));
-  }, id);
-  expect(itens.filter((e) => e.incluido).map((e) => e.codigo).sort()).toEqual(["J01", "J02", "P01"]);
-  // P02 é de madeira: fica fora da relação, mas não some
-  expect(itens.find((e) => e.codigo === "P02")?.incluido).toBe(false);
+  // Confere pela tela de revisão: alumínio na relação; P02 (madeira) fora, mas visível.
+  for (const codigo of ["J01", "J02", "P01"]) {
+    await expect(page.getByRole("button", { name: new RegExp(`^${codigo}\\b`) })).not.toContainText("Fora da relação");
+  }
+  await expect(page.getByRole("button", { name: /^P02/ })).toContainText("Fora da relação");
+  await expect(page.getByText("3 na relação")).toBeVisible();
 });
 
 test("sem chave do Gemini, a análise explica e leva para Ajustes", async ({ page }) => {

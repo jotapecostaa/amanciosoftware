@@ -81,7 +81,30 @@
   }
 }
 
+/* Troca de tela (View Transitions): conteúdo desliza 8 px e funde, 220 ms. */
+::view-transition-old(root) {
+  animation: 160ms var(--ease-suave) both sair;
+}
+::view-transition-new(root) {
+  animation: 220ms var(--ease-suave) both entrar;
+}
+@keyframes sair {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
   .varredura {
     display: none;
   }

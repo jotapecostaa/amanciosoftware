@@ -52,7 +52,7 @@ export function Botao({ variante = "primario", Icone, carregando = false, para, 
   }
   if (para) {
     return (
-      <Link to={para} className={classe}>
+      <Link to={para} viewTransition className={classe}>
         {conteudo}
       </Link>
     );

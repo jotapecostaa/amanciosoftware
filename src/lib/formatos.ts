@@ -28,6 +28,9 @@ export const ROTULO_ETAPA: Record<EtapaProjeto, string> = {
   concluido: "Concluído",
 };
 
+/** Resultado da linha Suprema para mostrar. */
+export const ROTULO_SUPREMA = { atende: "Atende", nao_atende: "Não atende", avaliar: "Avaliar" } as const;
+
 /** Plural simples: plural(3, "esquadria") → "3 esquadrias". */
 export function plural(n: number, palavra: string, plural = `${palavra}s`): string {
   return `${n} ${n === 1 ? palavra : plural}`;

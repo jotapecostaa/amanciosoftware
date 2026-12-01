@@ -34,7 +34,7 @@ describe("gerarRelacaoPdf", () => {
       esquadria({ codigo: campoOk("P01"), tipo: campoOk("porta_correr") }),
       esquadria({ codigo: campoOk("P02"), incluido: false }),
     ];
-    const texto = await textoDoPdf(await gerarRelacaoPdf(projeto, itens));
+    const texto = await textoDoPdf(await gerarRelacaoPdf(projeto, itens, new Map(), "public/marca/logo-amancio.png"));
 
     for (const t of ["J01", "J02", "P01", "Cliente Teste", "2026-001", "1.200 × 1.000 mm"]) expect(texto).toContain(t);
     expect(texto).not.toContain("P02");

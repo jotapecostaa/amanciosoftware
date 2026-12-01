@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "e2e:producao": "playwright test --config playwright.producao.config.ts",
+    "deploy": "npm run check && npx --yes wrangler@4.169.1 pages deploy dist --project-name amancio-scan --branch main"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",
@@ -46,5 +48,8 @@
     "typescript-eslint": "8.74.0",
     "vite": "8.4.0",
     "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

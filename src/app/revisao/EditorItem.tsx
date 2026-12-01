@@ -3,13 +3,16 @@
  * (botão "pág. N" leva o visor até lá) ou a base da estimativa, e permite
  * corrigir ou confirmar. Salva ao sair do campo.
  */
-import { Check, Crop, Image as IconeImagem, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
+import { Check, CheckCheck, ClipboardCopy, Crop, Image as IconeImagem, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Selo } from "../../components/Selo";
+import { useAviso } from "../../components/ui/Avisos";
 import { Botao } from "../../components/ui/Botao";
-import { CLASSE_ENTRADA } from "../../components/ui/Campo";
+import { precisaConferir } from "../../lib/dominio/consistencia";
+import { textoParaWVetro } from "../../lib/relacao/exportar";
+import { CLASSE_ENTRADA, CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
 import { ROTULO_TIPO, TIPOS, type Campo, type Esquadria, type Medida, type Origem } from "../../lib/dominio/tipos";
-import { mm } from "../../lib/formatos";
+import { mm, ROTULO_SUPREMA } from "../../lib/formatos";
 
 const REFERENCIAS: [Medida["referencia"], string][] = [
   ["vao", "Vão"],
@@ -17,7 +20,7 @@ const REFERENCIAS: [Medida["referencia"], string][] = [
   ["nao_informado", "Não informado"],
 ];
 import type { RegraSuprema } from "../../lib/regras/suprema";
-import { aceitarCampo, editarCampo, type CampoEditavel } from "./edicao";
+import { aceitarCampo, confirmarItem, editarCampo, type CampoEditavel } from "./edicao";
 
 interface EditorItemProps {
   item: Esquadria;
@@ -25,10 +28,11 @@ interface EditorItemProps {
   aoSalvar: (novo: Esquadria) => void;
   aoFocarOrigem: (origem: Origem, trecho?: string) => void;
   aoAjustarRecorte: () => void;
+  aoAlternarRelacao: () => void;
   aoRemover: () => void;
 }
 
-const ENTRADA = `${CLASSE_ENTRADA} min-h-10 text-sm`;
+const ENTRADA = CLASSE_ENTRADA_COMPACTA;
 
 /** Linha de explicação do campo: origem clicável, base da estimativa ou motivo. */
 function Explicacao({ c, aoFocarOrigem, formatarFaixa }: { c: Campo<unknown>; aoFocarOrigem: EditorItemProps["aoFocarOrigem"]; formatarFaixa?: (f: [unknown, unknown]) => string }) {
@@ -80,7 +84,18 @@ function Grupo({ rotulo, c, children, aoAceitar, aoFocarOrigem, formatarFaixa, l
   );
 }
 
-export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRecorte, aoRemover }: EditorItemProps) {
+export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRecorte, aoAlternarRelacao, aoRemover }: EditorItemProps) {
+  const avisar = useAviso();
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(textoParaWVetro(item));
+      avisar({ texto: `Copiado: ${item.codigo.valor ?? "item"}. Cole no W.Vetro.` });
+    } catch {
+      avisar({ tipo: "erro", texto: "O navegador bloqueou a cópia. Tente de novo." });
+    }
+  }
+
   const salvar = <K extends CampoEditavel>(campo: K, valor: Parameters<typeof editarCampo<K>>[2], motivo?: string) =>
     aoSalvar(editarCampo(item, campo, valor, regras, motivo));
   const aceitar = (campo: CampoEditavel) => () => aoSalvar(aceitarCampo(item, campo, regras));
@@ -132,7 +147,7 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
   );
 
   return (
-    <div className="flex flex-col gap-6 border-t border-linha px-4 py-5 sm:px-5">
+    <div className="flex flex-col gap-6 border-t border-linha px-4 py-5 transition-[opacity,translate] duration-200 ease-suave starting:-translate-y-1 starting:opacity-0 sm:px-5">
       <div className="grid gap-5 sm:grid-cols-2">
         {texto("codigo", "Código")}
         {texto("ambiente", "Ambiente")}
@@ -228,7 +243,7 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
           <span className="text-xs font-semibold tracking-wide text-suave">Linha Suprema</span>
           <p className="text-sm">
             <span className={`font-semibold ${item.suprema.resultado === "atende" ? "text-confirmado" : item.suprema.resultado === "nao_atende" ? "text-conferir" : "text-estimado"}`}>
-              {item.suprema.resultado === "atende" ? "Atende" : item.suprema.resultado === "nao_atende" ? "Não atende" : "Avaliar"}
+              {ROTULO_SUPREMA[item.suprema.resultado]}
             </span>
             <span className="text-suave"> — {item.suprema.nota}</span>
           </p>
@@ -247,7 +262,15 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
       </div>
 
       <div className="flex flex-wrap gap-2 border-t border-linha pt-4">
-        <Botao variante="secundario" Icone={item.incluido ? MinusCircle : PlusCircle} onClick={() => aoSalvar({ ...item, incluido: !item.incluido })}>
+        {precisaConferir(item) && (
+          <Botao Icone={CheckCheck} onClick={() => aoSalvar(confirmarItem(item, regras))} title="Aceita todas as estimativas deste item">
+            Confirmar item
+          </Botao>
+        )}
+        <Botao variante="secundario" Icone={ClipboardCopy} onClick={copiar}>
+          Copiar para o W.Vetro
+        </Botao>
+        <Botao variante="secundario" Icone={item.incluido ? MinusCircle : PlusCircle} onClick={aoAlternarRelacao}>
           {item.incluido ? "Tirar da relação" : "Pôr na relação"}
         </Botao>
         <Botao variante="secundario" Icone={Crop} onClick={aoAjustarRecorte}>

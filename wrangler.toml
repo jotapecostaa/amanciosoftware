@@ -1,0 +1,5 @@
+# Cloudflare Pages — Amancio Scan (site estático gerado pelo Vite em dist/).
+# Deploy pela linha de comando: npm run deploy  (precisa de "npx wrangler login" uma vez)
+name = "amancio-scan"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"

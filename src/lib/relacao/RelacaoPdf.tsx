@@ -2,17 +2,18 @@
  * Layout do PDF da relação de esquadrias (A4 paisagem, sempre claro, pensado
  * para impressão em preto e branco).
  *
- * - Topo em toda página: logo da Amancio, título, cliente e nº do orçamento.
+ * - Topo em toda página: logo OFICIAL da Amancio (imagem original, com "desde 1990"),
+ *   título, cliente e nº do orçamento.
  * - Página 1: resumo (itens, unidades, para conferir, por tipo).
  * - Tabela agrupada por tipo, ordenada por código, só com itens da relação.
  * - Selo escrito ao lado do dado ("estimado · baixa", "conferir"): não depende de cor.
  * - Rodapé em toda página: aviso de conferência e número da página.
  */
-import { Document, Image, Page, Path, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { precisaConferir } from "../dominio/consistencia";
-import { ordenarItens } from "../dominio/ordem";
-import { ROTULO_TIPO, TIPOS, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
-import { formatarData, formatarMedida, mm, ROTULO_REFERENCIA } from "../formatos";
+import { agruparPorTipo } from "../dominio/ordem";
+import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
+import { formatarData, formatarMedida, mm, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
 import { FAMILIA_PDF } from "./fontes";
 
 export const AVISO_RODAPE = "Medidas estimadas precisam ser conferidas antes do orçamento final e da fabricação.";
@@ -68,7 +69,6 @@ function textoMedida(c: Campo<Medida>): string {
   return c.valor ? formatarMedida(c.valor) : "—";
 }
 
-const ROTULO_SUPREMA = { atende: "Atende", nao_atende: "Não atende", avaliar: "Avaliar" } as const;
 const ROTULO_PERSIANA = { sim: "Sim", nao: "Não" } as const;
 
 function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
@@ -118,34 +118,19 @@ function Cabecalho() {
   );
 }
 
-/** Logo da Amancio em vetor (mesmo traço do site) + nome. */
-function Logo() {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <Svg viewBox="0 0 44 44" style={{ width: 24, height: 24 }}>
-        <Rect x="1.25" y="1.25" width="41.5" height="41.5" stroke={COR.marinho} strokeWidth={2.5} fill="none" />
-        <Rect x="5.5" y="5.5" width="33" height="33" stroke={COR.marinho} strokeWidth={1.2} fill="none" opacity={0.55} />
-        <Path d="M12 20.5V12h8.5M24.5 20.5V12H33M12 33v-8.5h8.5M24.5 33v-8.5H33" stroke={COR.verde} strokeWidth={3} fill="none" />
-      </Svg>
-      <View>
-        <Text style={{ fontSize: 13, fontWeight: 600, color: COR.marinho, lineHeight: 1 }}>Amancio</Text>
-        <Text style={{ fontSize: 5, letterSpacing: 2.2, color: COR.marinho, marginTop: 2 }}>ESQUADRIAS</Text>
-      </View>
-    </View>
-  );
-}
-
 interface RelacaoPdfProps {
   projeto: Projeto;
   itens: Esquadria[];
   /** Imagem de cada item (data URL JPEG/PNG/SVG), por id. */
   imagens: Map<string, string>;
   geradoEm: Date;
+  /** Endereço (navegador) ou caminho (Node) da logo oficial em PNG. */
+  logo: string;
 }
 
-export function RelacaoPdf({ projeto, itens, imagens, geradoEm }: RelacaoPdfProps) {
+export function RelacaoPdf({ projeto, itens, imagens, geradoEm, logo }: RelacaoPdfProps) {
   const naRelacao = itens.filter((e) => e.incluido);
-  const grupos = TIPOS.map((t) => ({ tipo: t, itens: ordenarItens(naRelacao.filter((e) => (e.tipo.valor ?? "outro") === t)) })).filter((g) => g.itens.length);
+  const grupos = agruparPorTipo(itens);
   const unidades = naRelacao.reduce((soma, e) => soma + (e.quantidade.valor ?? 0), 0);
   const conferir = naRelacao.filter(precisaConferir).length;
 
@@ -153,7 +138,7 @@ export function RelacaoPdf({ projeto, itens, imagens, geradoEm }: RelacaoPdfProp
     <Document title={`Relação de esquadrias — ${projeto.cliente} — ${projeto.numeroOrcamento}`} author="Amancio Esquadrias" creator="Amancio Scan" language="pt-BR">
       <Page size="A4" orientation="landscape" style={s.pagina}>
         <View style={s.topo} fixed>
-          <Logo />
+          <Image src={logo} style={{ width: 146, height: 27 }} />
           <View style={{ alignItems: "flex-end" }}>
             <Text style={{ fontSize: 11, fontWeight: 600 }}>Relação de esquadrias de alumínio</Text>
             <Text style={{ color: COR.suave, marginTop: 2 }}>

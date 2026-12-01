@@ -12,6 +12,7 @@
  */
 import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type Part } from "@google/genai";
 import type { z } from "zod";
+import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
 import type { Analisador, ArquivoEntrada, EntradaAnalise, PaginaEntrada } from "./analisador";
 import { instrucaoExtracao, instrucaoLocalizar, instrucaoMapa } from "./instrucoes";
 import { caixasSchema, extracaoSchema, mapaSchema, paraJsonSchema } from "./respostas";
@@ -27,13 +28,6 @@ export interface ConfigGemini {
 export const MODELO_PADRAO = "gemini-flash-latest";
 
 const TEMPO_MAXIMO_PROCESSAMENTO_MS = 120_000;
-
-async function paraBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binario = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binario);
-}
 
 const lerJson = (texto: string | undefined): unknown => {
   try {

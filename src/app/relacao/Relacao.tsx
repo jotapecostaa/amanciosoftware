@@ -2,7 +2,7 @@
  * Tela da Relação: gera o PDF com os itens revisados, mostra a prévia e
  * oferece Baixar PDF e Imprimir (o mesmo arquivo nos dois).
  */
-import { ArrowLeft, Download, FileText, Printer, RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, FileText, Printer, RotateCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Botao } from "../../components/ui/Botao";
@@ -11,6 +11,7 @@ import * as repo from "../../lib/db/repositorio";
 import { precisaConferir } from "../../lib/dominio/consistencia";
 import type { Projeto } from "../../lib/dominio/tipos";
 import { plural } from "../../lib/formatos";
+import { gerarCsv, nomeArquivoCsv } from "../../lib/relacao/exportar";
 import { gerarRelacaoPdf, nomeArquivoRelacao } from "../../lib/relacao/gerar";
 import { prepararImagens } from "../../lib/relacao/imagens";
 import { imprimirPdf } from "../../lib/relacao/imprimir";
@@ -19,6 +20,8 @@ interface Gerado {
   projeto: Projeto;
   pdf: Blob;
   url: string;
+  /** Planilha CSV da mesma relação. */
+  urlCsv: string;
   itens: number;
   conferir: number;
 }
@@ -33,6 +36,7 @@ export function Relacao() {
   useEffect(() => {
     let ativo = true;
     let url: string | undefined;
+    let urlCsv: string | undefined;
     (async () => {
       const projeto = await repo.lerProjeto(id);
       if (!projeto) throw new Error("Projeto não encontrado.");
@@ -40,7 +44,8 @@ export function Relacao() {
       const pdf = await gerarRelacaoPdf(projeto, itens, await prepararImagens(itens));
       if (!ativo) return;
       url = URL.createObjectURL(pdf);
-      setGerado({ projeto, pdf, url, itens: itens.length, conferir: itens.filter(precisaConferir).length });
+      urlCsv = URL.createObjectURL(new Blob([gerarCsv(projeto, itens)], { type: "text/csv;charset=utf-8" }));
+      setGerado({ projeto, pdf, url, urlCsv, itens: itens.length, conferir: itens.filter(precisaConferir).length });
     })().catch((e: unknown) => {
       console.error(e);
       if (ativo) setErro(e instanceof Error && e.message === "Projeto não encontrado." ? e.message : "Não foi possível gerar o PDF. Tente de novo.");
@@ -48,6 +53,7 @@ export function Relacao() {
     return () => {
       ativo = false;
       if (url) URL.revokeObjectURL(url);
+      if (urlCsv) URL.revokeObjectURL(urlCsv);
     };
   }, [id, rodada]);
 
@@ -106,6 +112,9 @@ export function Relacao() {
             <div className="flex flex-col gap-2">
               <Botao Icone={Download} baixar={{ href: gerado.url, nome: nomeArquivoRelacao(gerado.projeto) }} onClick={concluir}>
                 Baixar PDF
+              </Botao>
+              <Botao variante="secundario" Icone={FileSpreadsheet} baixar={{ href: gerado.urlCsv, nome: nomeArquivoCsv(gerado.projeto) }}>
+                Baixar planilha
               </Botao>
               <Botao
                 variante="secundario"

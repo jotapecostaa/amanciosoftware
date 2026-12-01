@@ -13,6 +13,9 @@ interface CampoTextoProps extends InputHTMLAttributes<HTMLInputElement> {
 export const CLASSE_ENTRADA =
   "min-h-11 w-full rounded-xl border border-linha bg-superficie px-3.5 text-base text-texto placeholder:text-suave transition-[border-color,box-shadow] duration-200 ease-suave focus:border-destaque focus:outline-none focus:ring-3 focus:ring-acao/25 aria-invalid:border-conferir";
 
+/** Versão compacta (editores densos: revisão e ajustes). */
+export const CLASSE_ENTRADA_COMPACTA = `${CLASSE_ENTRADA} min-h-10 text-sm`;
+
 export function CampoTexto({ rotulo, ajuda, erro, className = "", id, ...resto }: CampoTextoProps) {
   const gerado = useId();
   const campoId = id ?? gerado;

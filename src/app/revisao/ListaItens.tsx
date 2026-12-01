@@ -8,9 +8,8 @@ import { Selo } from "../../components/Selo";
 import { Miniatura } from "../../components/Miniatura";
 import { IlustracaoTipo } from "../../components/ilustracoes/IlustracaoTipo";
 import { CAMPOS_COM_SELO, ROTULO_TIPO, type Esquadria } from "../../lib/dominio/tipos";
-import { formatarMedida, ROTULO_REFERENCIA } from "../../lib/formatos";
+import { formatarMedida, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../../lib/formatos";
 
-const ROTULO_SUPREMA = { atende: "Suprema: atende", nao_atende: "Suprema: não atende", avaliar: "Suprema: avaliar" } as const;
 
 /** Selo-resumo do item: o pior status entre os campos. */
 function SeloResumo({ e }: { e: Esquadria }) {
@@ -60,7 +59,7 @@ function LinhaItem({ e, selecionado, aberto, aoClicar, editor }: { e: Esquadria;
         </span>
         <span className="col-start-3 row-span-2 row-start-1 flex flex-col items-end gap-1.5 sm:col-start-auto sm:row-span-1 sm:row-start-auto">
           {e.incluido ? <SeloResumo e={e} /> : <span className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs font-medium">Fora da relação</span>}
-          <span className="hidden text-xs text-suave sm:block">{ROTULO_SUPREMA[e.suprema.resultado]}</span>
+          <span className="hidden text-xs text-suave sm:block">Suprema: {ROTULO_SUPREMA[e.suprema.resultado].toLowerCase()}</span>
           <ChevronDown className={`size-4 text-suave transition-transform duration-200 ease-suave ${aberto ? "rotate-180" : ""}`} aria-hidden />
         </span>
       </button>

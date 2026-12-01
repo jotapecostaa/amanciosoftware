@@ -7,14 +7,14 @@
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Botao } from "../../components/ui/Botao";
-import { CLASSE_ENTRADA } from "../../components/ui/Campo";
+import { CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
 import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
 import { banco } from "../../lib/db/banco";
 import { gravarAjuste } from "../../lib/db/repositorio";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
 import { avaliarSuprema, type RegraSuprema } from "../../lib/regras/suprema";
 
-const ENTRADA = `${CLASSE_ENTRADA} min-h-10 text-sm`;
+const ENTRADA = CLASSE_ENTRADA_COMPACTA;
 
 /** Grava as regras e reavalia a Suprema de todos os itens salvos. */
 async function salvarRegras(regras: RegraSuprema[]) {
