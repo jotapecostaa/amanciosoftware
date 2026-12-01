@@ -26,6 +26,21 @@
     background: var(--color-acao);
     color: var(--color-acao-texto);
   }
+  /* Partes do navegador também seguem a paleta (barra de rolagem, cursor de texto). */
+  html {
+    scrollbar-color: var(--color-linha) var(--color-fundo);
+    accent-color: var(--color-acao);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-destaque);
+  }
+  /* Medidas e quantidades alinhadas em colunas. */
+  .tabular-nums,
+  td,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
   :focus-visible {
     outline: 2px solid var(--color-destaque);
     outline-offset: 2px;
