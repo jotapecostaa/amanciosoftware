@@ -79,8 +79,8 @@ flowchart LR
     G --> H[Lançamento no W.Vetro]
 ```
 
-- A leitura usa o **Gemini do Google, plano grátis**. O progresso é salvo bloco a bloco:
-  se o limite diário acabar, a análise continua no dia seguinte de onde parou.
+- A leitura usa o **Gemini do Google, plano grátis**. Lê até 3 blocos ao mesmo tempo e
+  salva cada um na hora: se o limite diário acabar, a análise continua no dia seguinte de onde parou.
 - Tudo fica **neste computador** (banco do navegador), com **backup** em arquivo.
 - A IA lê e extrai. Quem decide a linha Suprema é a **regra no código**, nunca a IA.
 
@@ -217,8 +217,8 @@ Todo arquivo começa com um comentário dizendo o que faz.
 
 **Marca:** a logo foi conferida com a oficial da Amancio Esquadrias (Joinville-SC):
 quadro e cantos em ardósia `#3D5469`, "Amancio" em marinho `#001C51`, "ESQUADRIAS" em
-ardósia e "desde 1990" em verde `#18BC9C`. O topo usa a versão vetorial; o rodapé e o PDF
-usam a imagem oficial (`public/marca/logo-amancio.*`).
+ardósia e "desde 1990" em verde `#18BC9C`. O topo usa a versão vetorial; o PDF usa a
+imagem oficial (`public/marca/logo-amancio.png`).
 
 ## Tecnologia
 

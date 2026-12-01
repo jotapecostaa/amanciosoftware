@@ -119,6 +119,12 @@ describe("instrucaoDeca", () => {
     expect(texto).toContain("TELA ATUAL: Revisão do projeto");
   });
 
+  it("quando perguntam quem ele é: braço direito do seu Amancio, 100 janelas numa manhã", () => {
+    const texto = instrucaoDeca({ tela: "Início", projeto: null, itens: [], memorias: [], hoje: "2026-12-01" });
+    expect(texto).toContain("braço direito do seu Amancio");
+    expect(texto).toContain("100 janelas em uma manhã");
+  });
+
   it("sem projeto aberto, diz isso", () => {
     expect(instrucaoDeca({ tela: "Início", projeto: null, itens: [], memorias: [], hoje: "2026-12-01" })).toContain("Nenhum projeto aberto.");
   });

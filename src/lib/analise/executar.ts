@@ -4,6 +4,8 @@
  *   1. mapa      — classifica as páginas (uma chamada)
  *   2. extracao  — lê as esquadrias bloco a bloco (cada bloco salvo na hora)
  *   3. imagens   — acha o desenho de cada código na página e recorta
+ * Extração e imagens fazem até 3 consultas ao mesmo tempo (cabe no limite por minuto
+ * do plano grátis; se passar, o Gemini pede para esperar e a fila tenta de novo).
  *   4. regras    — mede pela escala, junta repetidos, cruza medidas, categorias e Suprema
  *
  * Se o Gemini avisar que o limite do DIA acabou, para e devolve "limite_diario";
@@ -44,6 +46,29 @@ interface DadosProgresso {
 }
 
 const TAMANHO_BLOCO_PADRAO = 10;
+/** Consultas ao Gemini ao mesmo tempo na extração e nas imagens. */
+const CONSULTAS_SIMULTANEAS = 3;
+
+/**
+ * Roda `fn` em até `limite` itens ao mesmo tempo. Num erro, não começa outros, espera
+ * os que já estão no ar terminarem (e salvarem) e sobe o primeiro erro.
+ */
+async function emParalelo<T>(itens: T[], limite: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let proximo = 0;
+  let falha: { erro: unknown } | undefined;
+  const trabalhar = async () => {
+    while (!falha && proximo < itens.length) {
+      const item = itens[proximo++]!;
+      try {
+        await fn(item);
+      } catch (erro) {
+        falha ??= { erro };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, trabalhar));
+  if (falha) throw falha.erro;
+}
 
 const chavePagina = (p: RefPagina) => `${p.arquivoId}:${p.pagina}`;
 
@@ -218,6 +243,11 @@ export async function executarAnalise(
     progresso = p;
     await repo.gravarProgresso(p);
   };
+  /** Marca um pendente como feito (lê o progresso na hora: outras consultas terminam no meio). */
+  const concluir = (chave: string) => {
+    const p = progresso!;
+    return salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== chave) });
+  };
 
   try {
     // 1. Mapa (só na primeira vez; depois é reaproveitado)
@@ -234,13 +264,13 @@ export async function executarAnalise(
     // 2. Extração, bloco a bloco
     if (progresso!.etapa === "extracao") {
       const { blocos } = progresso!.dados as DadosProgresso;
-      for (const id of [...progresso!.pendente]) {
+      await emParalelo([...progresso!.pendente], CONSULTAS_SIMULTANEAS, async (id) => {
         const bloco = blocos.find((b) => b.id === id)!;
-        const p = progresso!;
-        aoProgresso({ etapa: "extracao", concluido: p.concluido, total: p.total, mensagem: `Lendo esquadrias da ${descreverPaginas(bloco.paginas)}` });
+        const { concluido, total } = progresso!;
+        aoProgresso({ etapa: "extracao", concluido, total, mensagem: `Lendo esquadrias da ${descreverPaginas(bloco.paginas)}` });
         await repo.salvarItens(projetoId, await extrairBloco(analisador, entrada, bloco, projetoId, sinal));
-        await salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== id) });
-      }
+        await concluir(id);
+      });
       const itens = await repo.listarItens(projetoId);
       const paginasComImagem = [
         ...new Set(itens.filter((e) => e.imagem.tipo === "projeto" && e.imagem.origem).map((e) => chavePagina(e.imagem.origem!))),
@@ -250,12 +280,12 @@ export async function executarAnalise(
 
     // 3. Imagens das esquadrias
     if (progresso!.etapa === "imagens") {
-      for (const chave of [...progresso!.pendente]) {
-        const p = progresso!;
-        aoProgresso({ etapa: "imagens", concluido: p.concluido, total: p.total, mensagem: "Recortando os desenhos das esquadrias" });
+      await emParalelo([...progresso!.pendente], CONSULTAS_SIMULTANEAS, async (chave) => {
+        const { concluido, total } = progresso!;
+        aoProgresso({ etapa: "imagens", concluido, total, mensagem: "Recortando os desenhos das esquadrias" });
         await processarImagensDaPagina(analisador, entrada, chave, projetoId, recortar, sinal);
-        await salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== chave) });
-      }
+        await concluir(chave);
+      });
       await salvar({ ...progresso!, etapa: "regras", concluido: 0, total: 1, pendente: [] });
     }
 

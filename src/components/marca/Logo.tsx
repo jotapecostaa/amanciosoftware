@@ -8,8 +8,7 @@
  *
  * - <Logo />: versão vetorial do topo (cores oficiais no tema claro, versão clara no
  *   escuro) + selo "Scan" do produto.
- * - <LogoOficial />: a imagem oficial, com "desde 1990", sobre fundo branco
- *   (rodapé). O PDF usa o mesmo arquivo (public/marca/logo-amancio.png).
+ * A imagem oficial (public/marca/logo-amancio.png) vai no PDF da relação.
  */
 
 /** Só o quadro da marca. Cores pelos tokens --color-marca-*. Decorativo. */
@@ -44,15 +43,6 @@ export function Logo({ className = "", semSelo = false }: LogoProps) {
           Scan
         </span>
       )}
-    </span>
-  );
-}
-
-/** Logo oficial completa ("desde 1990"), sempre sobre branco como no original. */
-export function LogoOficial({ className = "" }: { className?: string }) {
-  return (
-    <span className={`inline-flex self-start rounded-lg bg-white px-2 py-1 ${className}`}>
-      <img src="/marca/logo-amancio.webp" alt="Amancio Esquadrias, desde 1990" width={1084} height={200} className="h-5 w-auto" loading="lazy" />
     </span>
   );
 }

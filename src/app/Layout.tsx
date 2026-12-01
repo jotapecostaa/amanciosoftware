@@ -6,7 +6,7 @@
 import { FilePlus2, Home, Settings } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { LogoOficial, Logo } from "../components/marca/Logo";
+import { Logo } from "../components/marca/Logo";
 import { ProvedorAvisos } from "../components/ui/Avisos";
 import { RostoDeca } from "./deca/Mascote";
 import { PainelDeca } from "./deca/PainelDeca";
@@ -27,16 +27,9 @@ export function telaAtual(caminho: string): { projetoId: string | null; tela: st
   return { projetoId: null, tela };
 }
 
-/** Rodapé discreto: uma linha, para não tirar o foco do sistema. */
+/** Rodapé discreto: uma linha de texto, para não tirar o foco do sistema. */
 function Rodape() {
-  return (
-    <footer className="mt-12 border-t border-linha">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-suave sm:px-6">
-        <LogoOficial />
-        <p>Amancio Esquadrias · Joinville-SC · uso interno</p>
-      </div>
-    </footer>
-  );
+  return <footer className="mt-12 px-4 py-6 text-center text-xs text-suave">Amancio Esquadrias · Joinville-SC</footer>;
 }
 
 export function Layout() {

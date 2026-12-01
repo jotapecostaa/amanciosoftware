@@ -33,11 +33,11 @@ function itemIa(codigo: string, pagina: number, sobrescrever: Partial<EsquadriaI
   };
 }
 
-/** Projeto com 1 arquivo de 3 páginas; os itens apontam para o id real do arquivo. */
-async function projetoComPaginas() {
+/** Projeto com 1 arquivo de N páginas (3 por padrão); os itens apontam para o id real do arquivo. */
+async function projetoComPaginas(total = 3) {
   const p = await repo.criarProjeto({ cliente: "Teste", numeroOrcamento: "1" });
-  const arq = await repo.salvarArquivo(p.id, { nome: "a.pdf", mime: "application/pdf", blob: new Blob(["%PDF"]), paginas: 3 });
-  await repo.salvarPaginas(arq.id, [1, 2, 3].map((numero) => ({ numero, imagem: new Blob([`p${numero}`]), largura: 100, altura: 100 })));
+  const arq = await repo.salvarArquivo(p.id, { nome: "a.pdf", mime: "application/pdf", blob: new Blob(["%PDF"]), paginas: total });
+  await repo.salvarPaginas(arq.id, Array.from({ length: total }, (_, i) => i + 1).map((numero) => ({ numero, imagem: new Blob([`p${numero}`]), largura: 100, altura: 100 })));
   const comArquivo = (e: EsquadriaIa): EsquadriaIa => JSON.parse(JSON.stringify(e).replaceAll('"ARQ"', `"${arq.id}"`));
   return { projetoId: p.id, comArquivo };
 }
@@ -113,6 +113,30 @@ describe("executarAnalise", () => {
     expect(aviso?.codigo.status).toBe("conferir");
     expect(aviso?.codigo.base).toMatch(/página 1/i);
     expect(itens.some((e) => e.codigo.valor === "J02")).toBe(true);
+  });
+
+  it("lê até 3 blocos e 3 páginas de desenho ao mesmo tempo (mais rápido), sem perder nenhum", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(5);
+    const base = criarAnalisadorSimulado([1, 2, 3, 4, 5].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    const noAr = { extrair: 0, localizar: 0 };
+    const pico = { extrair: 0, localizar: 0 };
+    const contando =
+      <A extends unknown[]>(nome: keyof typeof noAr, fn: (...a: A) => Promise<unknown>) =>
+      async (...a: A) => {
+        pico[nome] = Math.max(pico[nome], ++noAr[nome]);
+        await new Promise((r) => setTimeout(r, 20));
+        try {
+          return await fn(...a);
+        } finally {
+          noAr[nome]--;
+        }
+      };
+    const ia = { ...base, extrair: contando("extrair", base.extrair), localizar: contando("localizar", base.localizar) };
+
+    expect(await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 })).toBe("concluido");
+    expect(pico).toEqual({ extrair: 3, localizar: 3 });
+    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor).sort()).toEqual(["J01", "J02", "J03", "J04", "J05"]);
+    expect(await repo.lerProgresso(projetoId)).toMatchObject({ etapa: "concluido" });
   });
 
   it("limite diário: para, guarda o que já leu e continua do bloco pendente na próxima vez", async () => {
