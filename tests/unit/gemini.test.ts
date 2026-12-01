@@ -26,7 +26,8 @@ vi.mock("@google/genai", async (original) => {
   };
 });
 
-const { criarAnalisadorGemini, escolherReservas, testarChaveGemini } = await import("../../src/lib/analise/gemini");
+const { criarAnalisadorGemini, criarPedidorGemini, escolherReservas, testarChaveGemini } = await import("../../src/lib/analise/gemini");
+const { z } = await import("zod");
 
 describe("escolherReservas (modelos Flash que a chave tem)", () => {
   it("só Flash estáveis, do mais novo para o mais antigo, sem Lite/preview/TTS e sem o escolhido", () => {
@@ -209,5 +210,18 @@ describe("sem nenhum modelo sobrando", () => {
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", esperasLotadoMs: [0, 0] });
     await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 429 });
     await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+describe("criarPedidorGemini (usado pelo Deca)", () => {
+  it("manda a conversa como está e a instrução de sistema, com resposta em JSON", async () => {
+    generateContent.mockResolvedValue({ text: '{"resposta":"oi","acoes":[]}' });
+    const pedir = criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash" });
+    const conversa = [{ role: "user", parts: [{ text: "oi" }] }];
+    expect(await pedir({ contents: conversa, schema: z.object({ resposta: z.string() }), sistema: "Você é o Deca" })).toEqual({ resposta: "oi", acoes: [] });
+    const pedido = generateContent.mock.calls[0]![0];
+    expect(pedido.contents).toEqual(conversa);
+    expect(pedido.config.systemInstruction).toBe("Você é o Deca");
+    expect(pedido.config.responseMimeType).toBe("application/json");
   });
 });

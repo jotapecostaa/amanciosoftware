@@ -10,7 +10,7 @@
  *    cota (…PerDay… / …PerMinute…) e o `retryDelay`. Tratado em fila.ts.
  * PDF vai pelo Files API (até 50 MB, guardado 48 h no Google); foto vai inline.
  */
-import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type Part } from "@google/genai";
+import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
 import type { z } from "zod";
 import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
 import { explicarErroGemini, type ErroGemini } from "./errosGemini";
@@ -139,6 +139,69 @@ export async function testarChaveGemini(chave: string, modelo: string): Promise<
   return { ok: false, erro: primeiroErro! };
 }
 
+/** Um pedido ao Gemini com resposta em JSON de formato fixo. */
+export interface PedidoGemini {
+  contents: ContentListUnion;
+  schema: z.ZodType;
+  /** Instrução de sistema (quem a IA é, regras da conversa). */
+  sistema?: string;
+  sinal?: AbortSignal;
+}
+
+/**
+ * Faz pedidos com a cadeia de modelos (escolhido + reservas da chave). Devolve o JSON
+ * (ou null se não for JSON). Qualidade primeiro:
+ *  - lotado (503): espera e tenta de novo o mesmo modelo; persistindo, usa a próxima
+ *    reserva Flash só nesta chamada (a seguinte volta ao melhor modelo);
+ *  - sem cota / inexistente / cota do dia: descarta o modelo neste pedidor.
+ * Todos falharam: sobe o erro que importa (lotado, ou o do modelo escolhido).
+ * Usado pela análise dos projetos e pelo Deca.
+ */
+export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo" | "aoTrocarModelo" | "esperasLotadoMs">, ai = new GoogleGenAI({ apiKey: config.chave })) {
+  const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
+  /** Escolhido + reservas da chave (montada uma vez, na primeira consulta). */
+  let cadeia: Promise<string[]> | undefined;
+  /** Modelos que não servem aqui (sem cota, inexistente, cota do dia no fim) e o erro de cada. */
+  const descartados = new Map<string, unknown>();
+
+  return async function pedir({ contents, schema, sistema, sinal }: PedidoGemini): Promise<unknown> {
+    cadeia ??= montarCadeia(ai, config.modelo);
+    const todos = await cadeia;
+    const erros: unknown[] = todos.filter((m) => descartados.has(m)).map((m) => descartados.get(m));
+    for (const [i, modelo] of todos.filter((m) => !descartados.has(m)).entries()) {
+      const tentativas = i === 0 && modelo === config.modelo ? esperas.length + 1 : 2;
+      for (let t = 0; t < tentativas; t++) {
+        try {
+          const resposta = await ai.models.generateContent({
+            model: modelo,
+            contents,
+            config: {
+              responseMimeType: "application/json",
+              responseJsonSchema: paraJsonSchema(schema),
+              ...(sistema && { systemInstruction: sistema }),
+              abortSignal: sinal,
+            },
+          });
+          if (modelo !== config.modelo) config.aoTrocarModelo?.(modelo);
+          return lerJson(resposta.text);
+        } catch (erro) {
+          const { motivo } = explicarErroGemini(erro);
+          if (!TROCAR_MODELO.has(motivo)) throw erro;
+          if (motivo !== "sobrecarregado") {
+            descartados.set(modelo, erro);
+            erros.push(erro);
+            break;
+          }
+          if (t === tentativas - 1) erros.push(erro);
+          else await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
+        }
+      }
+    }
+    // `erros` já está na ordem da cadeia: o do modelo escolhido vem primeiro.
+    throw erroPrincipal(erros);
+  };
+}
+
 export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   const ai = new GoogleGenAI({ apiKey: config.chave });
   const espera = config.esperaArquivoMs ?? 2000;
@@ -180,56 +243,9 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     );
   }
 
-  const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
-  /** Escolhido + reservas da chave (montada uma vez, na primeira consulta). */
-  let cadeia: Promise<string[]> | undefined;
-  /** Modelos que não servem nesta análise (sem cota, inexistente, cota do dia no fim) e o erro de cada. */
-  const descartados = new Map<string, unknown>();
-
-  /**
-   * Uma chamada com resposta em formato fixo. Devolve o JSON (ou null se não for JSON).
-   * Qualidade primeiro:
-   *  - lotado (503): espera e tenta de novo o mesmo modelo; persistindo, usa a próxima
-   *    reserva Flash só nesta chamada (a seguinte volta ao melhor modelo);
-   *  - sem cota / inexistente / cota do dia: descarta o modelo nesta análise.
-   * Todos falharam: sobe o erro que importa (lotado, ou o do modelo escolhido);
-   * a fila em fila.ts espera e tenta de novo.
-   */
-  async function pedir(partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal): Promise<unknown> {
-    cadeia ??= montarCadeia(ai, config.modelo);
-    const todos = await cadeia;
-    const erros: unknown[] = todos.filter((m) => descartados.has(m)).map((m) => descartados.get(m));
-    for (const [i, modelo] of todos.filter((m) => !descartados.has(m)).entries()) {
-      const tentativas = i === 0 && modelo === config.modelo ? esperas.length + 1 : 2;
-      for (let t = 0; t < tentativas; t++) {
-        try {
-          const resposta = await ai.models.generateContent({
-            model: modelo,
-            contents: createUserContent([...partes, texto]),
-            config: {
-              responseMimeType: "application/json",
-              responseJsonSchema: paraJsonSchema(schema),
-              abortSignal: sinal,
-            },
-          });
-          if (modelo !== config.modelo) config.aoTrocarModelo?.(modelo);
-          return lerJson(resposta.text);
-        } catch (erro) {
-          const { motivo } = explicarErroGemini(erro);
-          if (!TROCAR_MODELO.has(motivo)) throw erro;
-          if (motivo !== "sobrecarregado") {
-            descartados.set(modelo, erro);
-            erros.push(erro);
-            break;
-          }
-          if (t === tentativas - 1) erros.push(erro);
-          else await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
-        }
-      }
-    }
-    // `erros` já está na ordem da cadeia: o do modelo escolhido vem primeiro.
-    throw erroPrincipal(erros);
-  }
+  const pedidor = criarPedidorGemini(config, ai);
+  const pedir = (partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal) =>
+    pedidor({ contents: createUserContent([...partes, texto]), schema, sinal });
 
   return {
     async mapear(entrada, sinal) {
@@ -237,7 +253,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     },
 
     async extrair(entrada, bloco, sinal) {
-      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes), extracaoSchema, sinal);
+      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes, entrada.memorias), extracaoSchema, sinal);
     },
 
     async localizar(pagina: PaginaEntrada, codigos, sinal) {

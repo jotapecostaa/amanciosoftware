@@ -59,6 +59,12 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    que entra nas próximas análises (Ajustes → O que o sistema aprendeu).
 11. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
    **Imprimir** (o mesmo arquivo) e **Baixar planilha** (CSV que abre no Excel).
+12. **Deca, o assistente** (botão no topo, com o mascote): conversa sobre o sistema e o
+   projeto aberto, muda itens quando você pede (cada mudança com **Desfazer**) e guarda o
+   que você conta na **memória**: hábito geral da Amancio ou nota de um projeto só. A memória
+   entra também na leitura dos PDFs, como referência: o que o projeto mostra sempre vence.
+   Usa a mesma chave grátis do Gemini (1 consulta por mensagem); conversa e memória ficam no
+   computador e vão no backup (Ajustes → Memória do Deca).
 
 ## Como funciona
 
@@ -182,9 +188,11 @@ src/
 │   ├── analise/            Progresso por etapa, limite diário, escolha da IA
 │   ├── revisao/            Visor da página, lista, editor, filtros, edição (funções puras)
 │   ├── relacao/            Prévia do PDF, baixar e imprimir
-│   ├── ajustes/            Gemini, regras Suprema, medidas típicas, categorias, backup
-│   ├── Layout.tsx          Topo com logo e navegação, rodapé de uma linha
+│   ├── ajustes/            Gemini, regras Suprema, medidas típicas, memória, categorias, backup
+│   ├── deca/               Assistente: painel, mascote, instrução, ações (com desfazer), conversa
+│   ├── Layout.tsx          Topo com logo, navegação e o Deca; rodapé de uma linha
 │   └── rotas.tsx           Mapa de rotas
+├── assets/deca/            Mascote do Deca sem fundo (rosto e corpo, WebP)
 ├── components/             Peças reutilizáveis: Selo, Miniatura, AreaSoltar, DadosProjeto, logo, ui/
 ├── data/                   Tabelas de fábrica: regras Suprema, medidas típicas, categorias
 ├── lib/
@@ -194,6 +202,8 @@ src/
 │   ├── pdf/                Páginas do PDF em imagem, recortes, fotos
 │   ├── relacao/            Layout e geração do PDF, imagens, impressão
 │   ├── db/                 Banco local (Dexie), repositório, backup
+│   ├── aprendizado.ts      Correções da revisão que entram nas próximas análises
+│   ├── memoria.ts          Memória do Deca (geral × do projeto) e o trecho da instrução
 │   ├── formatos.ts         Datas, medidas e rótulos em português
 └── styles/                 Tokens de cor (tema escuro) e estilos globais
 tests/

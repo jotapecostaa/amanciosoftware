@@ -65,7 +65,7 @@ test("relação também sai em planilha CSV", async ({ page }) => {
 test("início: aviso de chave, cartão do projeto com miniatura e progresso", async ({ page }) => {
   await criarProjetoDemonstracao(page, "Construtora Alfa");
   await page.goto("/");
-  await expect(page.getByText("Falta a chave grátis do Gemini")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Falta a chave grátis do Gemini")).toBeVisible();
   const cartao = page.getByRole("article", { name: "Construtora Alfa" });
   await expect(cartao.getByRole("img", { name: /Primeira página/ })).toBeVisible();
   await expect(cartao).toContainText("1 de 3 conferidos");

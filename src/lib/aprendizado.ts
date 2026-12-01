@@ -48,5 +48,6 @@ export function textoDasCorrecoes(lista: Correcao[]): string {
     const onde = [c.tipo ? ROTULO_TIPO[c.tipo].toLowerCase() : null, c.ambiente].filter(Boolean).join(", ");
     return `   - ${c.campo === "modelo" ? "Modelo" : "Tipo"}${onde ? ` (${onde})` : ""}: a IA leu "${c.lido}"; o certo era "${c.correto}".`;
   });
-  return `\n12. CORREÇÕES QUE A AMANCIO JÁ FEZ EM PROJETOS ANTERIORES — aprenda com elas e não repita o erro:\n${linhas.join("\n")}`;
+  return `\n12. CORREÇÕES QUE A AMANCIO JÁ FEZ EM PROJETOS ANTERIORES — aprenda com elas e não repita o erro.
+    Cada projeto é um projeto: se o desenho DESTE projeto mostrar outra coisa, siga o projeto.\n${linhas.join("\n")}`;
 }

@@ -7,6 +7,7 @@
  */
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { textoDasCorrecoes, type Correcao } from "../aprendizado";
+import { textoDasMemorias, type Memoria } from "../memoria";
 import { ROTULO_TIPO } from "../dominio/tipos";
 import { mm } from "../formatos";
 import { alturaPadraoDe, type MedidaTipica } from "../regras/estimativa";
@@ -43,7 +44,7 @@ Classifique CADA página de cada arquivo (foto = 1 página):
 Páginas começam em 1. Use exatamente os arquivoId acima.`;
 }
 
-export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco, medidas: MedidaTipica[] = MEDIDAS_TIPICAS, correcoes: Correcao[] = []): string {
+export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco, medidas: MedidaTipica[] = MEDIDAS_TIPICAS, correcoes: Correcao[] = [], memorias: Memoria[] = []): string {
   const contexto = bloco.contexto.length
     ? `\nUse também como CONSULTA (sem listar itens só por estarem nelas): ${listaPaginas(bloco.contexto)}.`
     : "";
@@ -94,7 +95,7 @@ ${listaMedidas(medidas)}
 8. persiana integrada: "sim" ou "nao" só se o projeto disser; senão valor null, status "conferir", base "Não informado no projeto".
 9. imagem: "projeto" se existe um desenho (vista, elevação ou detalhe) dessa esquadria; aponte a página em imagem.origem. Sem desenho: "ilustrativa".
 10. observacoesWVetro: dicas curtas para lançar no W.Vetro (sentido de abertura, lado do fixo, medidas de cada parte, o que conferir).
-11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".${textoDasCorrecoes(correcoes)}`;
+11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".${textoDasCorrecoes(correcoes)}${textoDasMemorias(memorias)}`;
 }
 
 export function instrucaoLocalizar(codigos: string[]): string {

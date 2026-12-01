@@ -1,6 +1,6 @@
 /**
  * Ajustes: chave e modelo do Gemini, regras da linha Suprema, medidas típicas,
- * categorias fora da relação por padrão e backup. Tudo fica neste computador.
+ * o que o sistema aprendeu, memória do Deca, categorias fora da relação e backup. Tudo fica neste computador.
  */
 import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -13,9 +13,10 @@ import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { MODELOS_GRATIS, testarChaveGemini } from "../../lib/analise/gemini";
 import { AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
 import { exportarBackup, importarBackup } from "../../lib/db/backup";
-import { gravarAjuste, lerAjuste } from "../../lib/db/repositorio";
+import { gravarAjuste, lerAjuste, listarProjetos } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
+import { AJUSTE_MEMORIAS, dataCurta, type Memoria } from "../../lib/memoria";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
 import { lerConfigSuprema } from "../../lib/regras/configSuprema";
 import { AJUSTE_CHAVE, AJUSTE_MODELO, lerModelo } from "../analise/obterAnalisador";
@@ -235,6 +236,23 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
   );
 }
 
+/** Uma linha de lista com botão de esquecer (aprendizado e memória do Deca). */
+function ItemLembrado({ children, rotuloEsquecer, aoEsquecer }: { children: ReactNode; rotuloEsquecer: string; aoEsquecer: () => void }) {
+  return (
+    <li className="flex items-start gap-3 rounded-xl border border-linha bg-superficie px-4 py-3 text-sm">
+      <div className="min-w-0 flex-1">{children}</div>
+      <button
+        type="button"
+        aria-label={rotuloEsquecer}
+        onClick={aoEsquecer}
+        className="grid size-10 shrink-0 place-items-center rounded-full text-suave hover:bg-conferir-fundo hover:text-conferir"
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+    </li>
+  );
+}
+
 /** O que o sistema aprendeu com as correções da revisão (entra nas próximas análises). */
 function SecaoAprendizado({ inicial }: { inicial: Correcao[] }) {
   const [lista, setLista] = useState(inicial);
@@ -248,22 +266,33 @@ function SecaoAprendizado({ inicial }: { inicial: Correcao[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {lista.map((c, i) => (
-        <li key={`${c.lido}-${c.correto}-${i}`} className="flex items-start gap-3 rounded-xl border border-linha bg-superficie px-4 py-3 text-sm">
-          <div className="min-w-0 flex-1">
-            <p className="text-suave">
-              A IA leu <span className="text-texto line-through decoration-conferir/70">{c.lido}</span>
-            </p>
-            <p className="font-medium">O certo: {c.correto}</p>
-          </div>
-          <button
-            type="button"
-            aria-label={`Esquecer a correção ${c.correto}`}
-            onClick={() => gravar(lista.filter((_, j) => j !== i))}
-            className="grid size-10 shrink-0 place-items-center rounded-full text-suave hover:bg-conferir-fundo hover:text-conferir"
-          >
-            <Trash2 className="size-4" aria-hidden />
-          </button>
-        </li>
+        <ItemLembrado key={`${c.lido}-${c.correto}-${i}`} rotuloEsquecer={`Esquecer a correção ${c.correto}`} aoEsquecer={() => gravar(lista.filter((_, j) => j !== i))}>
+          <p className="text-suave">
+            A IA leu <span className="text-texto line-through decoration-conferir/70">{c.lido}</span>
+          </p>
+          <p className="font-medium">O certo: {c.correto}</p>
+        </ItemLembrado>
+      ))}
+    </ul>
+  );
+}
+
+/** O que a Amancio contou ao Deca (atualiza sozinha quando o Deca guarda algo). */
+function SecaoMemoria() {
+  const dados = useConsulta(async () => ({ memorias: await lerAjuste<Memoria[]>(AJUSTE_MEMORIAS, []), projetos: await listarProjetos() }), []);
+  if (!dados) return null;
+  const { memorias, projetos } = dados;
+  if (memorias.length === 0) {
+    return <p className="text-sm text-suave">Nada ainda. Conte ao Deca como a Amancio trabalha (ex.: “lembra que janela de banheiro aqui é maxim-ar”) e aparece aqui.</p>;
+  }
+  const cliente = (id: string) => projetos.find((p) => p.id === id)?.cliente ?? "projeto excluído";
+  return (
+    <ul className="flex flex-col gap-2">
+      {memorias.map((m) => (
+        <ItemLembrado key={m.id} rotuloEsquecer={`Esquecer: ${m.texto}`} aoEsquecer={() => void gravarAjuste(AJUSTE_MEMORIAS, memorias.filter((x) => x.id !== m.id))}>
+          <p>{m.texto}</p>
+          <p className="mt-1 text-xs text-suave">{m.projetoId ? `Só no projeto ${cliente(m.projetoId)}` : "Hábito geral"} · {dataCurta(m.data)}</p>
+        </ItemLembrado>
       ))}
     </ul>
   );
@@ -302,6 +331,9 @@ export function Ajustes() {
           </Secao>
           <Secao titulo="O que o sistema aprendeu" texto="Correções suas de modelo e tipo. Entram nas próximas análises para a IA seguir o jeito da Amancio.">
             <SecaoAprendizado inicial={valores.correcoes} />
+          </Secao>
+          <Secao titulo="Memória do Deca" texto="O que você contou ao Deca. Hábito geral vale como referência em todo projeto; nota de um projeto vale só nele. O que o projeto mostra sempre vence.">
+            <SecaoMemoria />
           </Secao>
           <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">
             <SecaoCategorias inicial={valores.categorias} />

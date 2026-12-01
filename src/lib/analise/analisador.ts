@@ -10,6 +10,7 @@
  */
 import type { Caixa } from "../dominio/tipos";
 import type { Correcao } from "../aprendizado";
+import type { Memoria } from "../memoria";
 import type { MedidaTipica } from "../regras/estimativa";
 
 export type EtapaAnalise = "mapa" | "extracao" | "imagens" | "regras";
@@ -42,6 +43,8 @@ export interface EntradaAnalise {
   medidasTipicas?: MedidaTipica[];
   /** Correções feitas pela Amancio em revisões anteriores (aprendizado). */
   correcoes?: Correcao[];
+  /** O que a Amancio contou ao Deca e vale neste projeto (hábitos gerais + notas dele). */
+  memorias?: Memoria[];
 }
 
 export interface RefPagina {

@@ -1,18 +1,31 @@
 /**
- * Moldura de todas as telas: topo fixo (logo e navegação), conteúdo da rota,
+ * Moldura de todas as telas: topo fixo (logo, navegação e o Deca), conteúdo da rota,
  * rodapé de uma linha com a logo oficial, e os avisos rápidos.
  * A troca de tela usa View Transitions do navegador (suave, sem biblioteca).
  */
 import { FilePlus2, Home, Settings } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router";
+import { useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { LogoOficial, Logo } from "../components/marca/Logo";
 import { ProvedorAvisos } from "../components/ui/Avisos";
+import { RostoDeca } from "./deca/Mascote";
+import { PainelDeca } from "./deca/PainelDeca";
 
 const NAVEGACAO = [
   { para: "/", rotulo: "Início", Icone: Home },
   { para: "/novo", rotulo: "Novo projeto", Icone: FilePlus2 },
   { para: "/ajustes", rotulo: "Ajustes", Icone: Settings },
 ] as const;
+
+const TELAS_DO_PROJETO: Record<string, string> = { analise: "Análise do projeto", revisao: "Revisão do projeto", relacao: "Relação do projeto" };
+
+/** Onde a pessoa está (para o Deca): projeto aberto e nome da tela. */
+export function telaAtual(caminho: string): { projetoId: string | null; tela: string } {
+  const projeto = /^\/projeto\/([^/]+)\/([^/]+)/.exec(caminho);
+  if (projeto) return { projetoId: decodeURIComponent(projeto[1]!), tela: TELAS_DO_PROJETO[projeto[2]!] ?? "Projeto" };
+  const tela = caminho === "/" ? "Início" : caminho.startsWith("/novo") ? "Novo projeto" : caminho.startsWith("/ajustes") ? "Ajustes" : "Outra tela";
+  return { projetoId: null, tela };
+}
 
 /** Rodapé discreto: uma linha, para não tirar o foco do sistema. */
 function Rodape() {
@@ -27,6 +40,15 @@ function Rodape() {
 }
 
 export function Layout() {
+  const { pathname } = useLocation();
+  const { projetoId, tela } = telaAtual(pathname);
+  const [decaAberto, setDecaAberto] = useState(false);
+  const botaoDeca = useRef<HTMLButtonElement>(null);
+  const fecharDeca = () => {
+    setDecaAberto(false);
+    botaoDeca.current?.focus();
+  };
+
   return (
     <ProvedorAvisos>
       <div className="flex min-h-dvh flex-col">
@@ -59,6 +81,20 @@ export function Layout() {
                   <span className="hidden md:inline">{rotulo}</span>
                 </NavLink>
               ))}
+              <button
+                ref={botaoDeca}
+                type="button"
+                onClick={() => (decaAberto ? fecharDeca() : setDecaAberto(true))}
+                aria-expanded={decaAberto}
+                aria-controls="painel-deca"
+                aria-label="Deca, assistente"
+                className={`ml-1 flex h-11 items-center gap-2 rounded-full border pr-3 pl-1.5 max-sm:pr-1.5 text-sm font-medium transition-colors duration-200 ease-suave ${
+                  decaAberto ? "border-acao/60 bg-superficie-2 text-texto" : "border-linha text-suave hover:text-texto"
+                }`}
+              >
+                <RostoDeca className="size-8" />
+                <span className="hidden sm:inline">Deca</span>
+              </button>
             </nav>
           </div>
         </header>
@@ -66,6 +102,7 @@ export function Layout() {
           <Outlet />
         </main>
         <Rodape />
+        <PainelDeca aberto={decaAberto} aoFechar={fecharDeca} projetoId={projetoId} tela={tela} />
       </div>
     </ProvedorAvisos>
   );
