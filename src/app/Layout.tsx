@@ -1,6 +1,6 @@
 /**
  * Moldura de todas as telas: topo fixo (logo, navegação e o Deca), conteúdo da rota,
- * rodapé de uma linha com a logo oficial, e os avisos rápidos.
+ * rodapé de uma linha e os avisos rápidos.
  * A troca de tela usa View Transitions do navegador (suave, sem biblioteca).
  */
 import { FilePlus2, Home, Settings } from "lucide-react";
@@ -26,11 +26,11 @@ export function telaAtual(caminho: string): { projetoId: string | null; tela: st
   return { projetoId: null, tela };
 }
 
-/** Rodapé discreto: uma linha de texto, para não tirar o foco do sistema. */
 /** O painel do Deca (e o que ele usa) só é baixado quando a pessoa chega perto do botão ou abre. */
 const carregarPainel = () => import("./deca/PainelDeca");
 const PainelDeca = lazy(() => carregarPainel().then((m) => ({ default: m.PainelDeca })));
 
+/** Rodapé discreto: uma linha de texto, para não tirar o foco do sistema. */
 function Rodape() {
   return <footer className="mt-12 px-4 py-6 text-center text-xs text-suave">Amancio Esquadrias · Joinville-SC</footer>;
 }

@@ -32,9 +32,9 @@ export function medidaTipica(tipo: Tipo, ambiente: string | null, tabela: Medida
 /** Meio da faixa, em múltiplo de 10 mm. */
 const meio = ([a, b]: [number, number]) => Math.round((a + b) / 2 / 10) * 10;
 
-/** Altura padrão da linha; sem ela (tabela antiga), o meio da faixa em múltiplo de 50. */
+/** Altura padrão da linha; sem ela (tabela antiga ou campo apagado = 0), o meio da faixa em múltiplo de 50. */
 export function alturaPadraoDe(m: MedidaTipica): number {
-  return m.alturaPadrao ?? Math.round((m.altura[0] + m.altura[1]) / 2 / 50) * 50;
+  return m.alturaPadrao && m.alturaPadrao > 0 ? m.alturaPadrao : Math.round((m.altura[0] + m.altura[1]) / 2 / 50) * 50;
 }
 
 /**

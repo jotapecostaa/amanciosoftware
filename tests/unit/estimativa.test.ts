@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { MEDIDAS_TIPICAS } from "../../src/data/medidasTipicas";
-import { medidaTipica } from "../../src/lib/regras/estimativa";
+import { alturaPadraoDe, medidaTipica } from "../../src/lib/regras/estimativa";
 
 describe("medidaTipica", () => {
   it("acha a linha do ambiente sem ligar para acento e caixa", () => {
@@ -50,5 +50,14 @@ describe("garantirMedida (todo item sai com medida)", async () => {
   it("com medida: não mexe", () => {
     const e = esquadria();
     expect(garantirMedida(e, MEDIDAS_TIPICAS)).toBe(e);
+  });
+});
+
+describe("alturaPadraoDe", () => {
+  it("campo apagado em Ajustes (0 ou vazio) não vira altura 0: usa o meio da faixa", () => {
+    const linha = { tipo: "janela" as const, largura: [1000, 1500] as [number, number], altura: [1000, 1200] as [number, number] };
+    expect(alturaPadraoDe({ ...linha, alturaPadrao: 0 })).toBe(1100);
+    expect(alturaPadraoDe(linha)).toBe(1100);
+    expect(alturaPadraoDe({ ...linha, alturaPadrao: 1150 })).toBe(1150);
   });
 });

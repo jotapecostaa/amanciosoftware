@@ -10,6 +10,7 @@ import { Chip } from "../../components/ui/Chip";
 import { DialogoConfirmar } from "../../components/ui/Dialogo";
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import type { ResultadoTeste } from "../../lib/analise/gemini";
 import { MODELOS_GRATIS } from "../../lib/analise/modelos";
 import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
@@ -75,9 +76,16 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
    */
   async function testar() {
     setTestando(true);
-    const { testarChaveGemini } = await import("../../lib/analise/gemini");
-    const r = await testarChaveGemini(chave.trim(), modelo, registroUsoGemini);
-    setTestando(false);
+    let r: ResultadoTeste;
+    try {
+      const { testarChaveGemini } = await import("../../lib/analise/gemini");
+      r = await testarChaveGemini(chave.trim(), modelo, registroUsoGemini);
+    } catch {
+      setAviso({ tipo: "erro", texto: "Não deu para carregar o teste. Recarregue a página e tente de novo." });
+      return;
+    } finally {
+      setTestando(false);
+    }
     if (!r.ok) {
       setAviso({ tipo: "erro", texto: r.erro.texto, detalhe: r.erro.detalhe });
       return;
@@ -185,7 +193,16 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
 
   async function exportar() {
     setOcupado("exportando");
-    const blob = await exportarBackup().finally(() => setOcupado(null));
+    let blob: Blob;
+    try {
+      blob = await exportarBackup();
+    } catch (e) {
+      console.error(e);
+      setAviso({ tipo: "erro", texto: "Não deu para montar o backup. Recarregue a página e tente de novo." });
+      return;
+    } finally {
+      setOcupado(null);
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

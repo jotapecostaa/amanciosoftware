@@ -65,8 +65,10 @@ export function EditorMedidas({ inicial }: { inicial: MedidaTipica[] }) {
             <input
               type="number"
               min={0}
-              value={alturaPadraoDe(m)}
-              onChange={(e) => mudar(i, { alturaPadrao: Math.max(0, Math.round(Number(e.target.value))) })}
+              value={m.alturaPadrao ?? ""}
+              placeholder={String(alturaPadraoDe({ ...m, alturaPadrao: undefined }))}
+              // Apagado = sem altura padrão (usa o meio da faixa), nunca 0 mm.
+              onChange={(e) => mudar(i, { alturaPadrao: Math.round(Number(e.target.value)) > 0 ? Math.round(Number(e.target.value)) : undefined })}
               onBlur={() => salvar(medidas)}
               className={ENTRADA}
             />

@@ -3,7 +3,7 @@
  * (saiu e voltou) passa a receber o progresso, começando pelo último.
  */
 import { describe, expect, it } from "vitest";
-import { acompanharAnalise } from "../../src/app/analise/acompanhar";
+import { acompanharAnalise, pararAnalise } from "../../src/app/analise/acompanhar";
 import type { Progresso } from "../../src/lib/analise/analisador";
 
 const passo = (concluido: number): Progresso => ({ etapa: "extracao", concluido, total: 3, mensagem: "Lendo" });
@@ -42,5 +42,18 @@ describe("acompanharAnalise", () => {
     expect(await b.promessa).toBe("concluido");
     acompanharAnalise("p1", iniciar, { progresso: () => {}, reserva: () => {} });
     expect(inicios).toBe(2); // terminou: a próxima vez começa outra execução
+  });
+
+  it("pararAnalise cancela a execução do projeto (o sinal chega a quem está lendo)", async () => {
+    let sinal: AbortSignal | undefined;
+    const iniciar = (_p: unknown, _m: unknown, s: AbortSignal) => {
+      sinal = s;
+      return new Promise<"concluido">((_ok, falhar) => s.addEventListener("abort", () => falhar(s.reason)));
+    };
+    const { promessa } = acompanharAnalise("p9", iniciar, { progresso: () => {}, reserva: () => {} });
+    expect(pararAnalise("p9")).toBe(true);
+    expect(sinal?.aborted).toBe(true);
+    await expect(promessa).rejects.toMatchObject({ name: "AbortError" });
+    expect(pararAnalise("p9")).toBe(false); // já não há nada rodando
   });
 });

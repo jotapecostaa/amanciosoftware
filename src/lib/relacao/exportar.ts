@@ -38,9 +38,14 @@ export function textoParaWVetro(e: Esquadria): string {
   return partes.filter(Boolean).join(" · ");
 }
 
-/** Célula CSV: protege ";", aspas e quebras de linha. */
+/**
+ * Célula CSV: protege ";", aspas e quebras de linha. Texto que começa com = + - @
+ * ganha um apóstrofo na frente: senão o Excel lê como fórmula (mostra #NOME? ou
+ * executa o que estiver escrito). Número não muda.
+ */
 const celula = (v: string | number | null | undefined) => {
-  const t = v === null || v === undefined ? "" : String(v);
+  const bruto = v === null || v === undefined ? "" : String(v);
+  const t = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${bruto}` : bruto;
   return /[;"\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 };
 

@@ -33,10 +33,10 @@ const ETAPAS: { id: EtapaAnalise; rotulo: string; Icone: LucideIcon }[] = [
 /** Roda a análise (ou sem chave, avisa). O acompanhar garante uma execução por projeto. */
 const rodarAnalise =
   (projetoId: string, busca: string) =>
-  async (aoProgresso: (p: Progresso) => void, aoTrocarModelo: (modelo: string) => void): Promise<ResultadoExecucao | "sem_chave"> => {
+  async (aoProgresso: (p: Progresso) => void, aoTrocarModelo: (modelo: string) => void, sinal: AbortSignal): Promise<ResultadoExecucao | "sem_chave"> => {
     const analisador = await obterAnalisador(busca, aoTrocarModelo);
     if (!analisador) return "sem_chave";
-    return executarAnalise(projetoId, analisador, aoProgresso);
+    return executarAnalise(projetoId, analisador, aoProgresso, { sinal });
   };
 
 export function Analise() {

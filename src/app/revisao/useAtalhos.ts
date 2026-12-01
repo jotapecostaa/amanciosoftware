@@ -1,5 +1,6 @@
 /**
- * Atalhos de teclado da revisão (ignorados enquanto se digita em um campo).
+ * Atalhos de teclado da revisão (ignorados enquanto se digita em um campo, com um
+ * diálogo aberto ou com o foco no painel do Deca: senão agiam no item por trás).
  *   J / K  próximo / anterior     N  próximo a conferir
  *   E      abrir o editor         X  tirar/pôr na relação
  *   Esc    fechar o editor        ?  ajuda dos atalhos
@@ -29,10 +30,14 @@ export const LISTA_ATALHOS: [string, string][] = [
 const digitando = (alvo: EventTarget | null) =>
   alvo instanceof HTMLElement && (alvo.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName));
 
+/** Diálogo aberto (ajuda, confirmação) ou foco dentro de um diálogo (Deca). */
+const emDialogo = (alvo: EventTarget | null) =>
+  document.querySelector("dialog[open]") !== null || (alvo instanceof Element && alvo.closest('[role="dialog"]') !== null);
+
 export function useAtalhos(acoes: AcoesAtalhos) {
   useEffect(() => {
     function tecla(ev: KeyboardEvent) {
-      if (ev.ctrlKey || ev.metaKey || ev.altKey || digitando(ev.target)) return;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || digitando(ev.target) || emDialogo(ev.target)) return;
       const mapa: Record<string, () => void> = {
         j: acoes.proximo,
         k: acoes.anterior,

@@ -31,6 +31,14 @@ describe("gerarCsv", () => {
     expect(linhas[1]).toBe('J01;Quarto 1;Janela;JANELA DE CORRER 02 FOLHAS;2;1200;1000;vão;confirmada;incolor 4 mm;branco;não;Avaliar;"Correr; 2 folhas ""Suprema"""');
   });
 
+  it("texto que começa com = + - @ não vira fórmula no Excel (vai como texto)", () => {
+    const csv = gerarCsv(projeto, [esquadria({ ambiente: campoOk("-Quarto"), observacoesWVetro: "=HYPERLINK(1)" })]);
+    const linha = csv.split("\r\n")[1]!;
+    expect(linha).toContain(";'-Quarto;");
+    expect(linha.endsWith(";'=HYPERLINK(1)")).toBe(true);
+    expect(linha).not.toMatch(/;[=+\-@]/);
+  });
+
   it("nome do arquivo segue o da relação", () => {
     expect(nomeArquivoCsv(projeto)).toBe("relacao-2026-001-cliente-teste.csv");
   });

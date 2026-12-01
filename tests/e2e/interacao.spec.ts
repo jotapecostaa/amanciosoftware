@@ -53,6 +53,31 @@ test("zoom do visor e atalhos de teclado", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Atalhos do teclado" })).toBeVisible();
 });
 
+test("Ctrl + roda do mouse dá zoom só no visor (o navegador não aumenta o site junto)", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  const visor = page.getByTestId("area-pagina");
+  await expect(visor).toHaveAttribute("data-zoom", "1");
+  const bloqueou = await visor.evaluate((area) => {
+    const ev = new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+    area.parentElement!.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  expect(bloqueou).toBe(true);
+  await expect(visor).toHaveAttribute("data-zoom", "1.5");
+});
+
+test("atalhos não agem por trás de um diálogo aberto", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: /Atalhos/ }).click();
+  await expect(page.getByRole("dialog", { name: "Atalhos do teclado" })).toBeVisible();
+  await page.keyboard.press("x");
+  await page.keyboard.press("j");
+  await page.keyboard.press("Escape"); // fecha só o diálogo
+  await expect(page.getByRole("dialog", { name: "Atalhos do teclado" })).toBeHidden();
+  await expect(page.getByText("3 na relação")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^J01/ })).toHaveAttribute("aria-current", "true");
+});
+
 test("relação também sai em planilha CSV", async ({ page }) => {
   await criarProjetoDemonstracao(page);
   await page.getByRole("link", { name: "Gerar relação" }).click();

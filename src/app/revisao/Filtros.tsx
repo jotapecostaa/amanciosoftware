@@ -6,7 +6,7 @@ import { Search } from "lucide-react";
 import { Chip } from "../../components/ui/Chip";
 import { CLASSE_ENTRADA } from "../../components/ui/Campo";
 import { ROTULO_TIPO, TIPOS, type Esquadria, type Tipo } from "../../lib/dominio/tipos";
-import { precisaConferir, type FiltroRevisao, type Vista } from "./filtrar";
+import { contarParaConferir, type FiltroRevisao, type Vista } from "./filtrar";
 
 interface FiltrosProps {
   itens: Esquadria[];
@@ -19,7 +19,7 @@ export function Filtros({ itens, filtro, aoMudarFiltro, aoAlternarCategoria }: F
   const tipos = TIPOS.filter((t) => itens.some((e) => e.tipo.valor === t));
   const vistas: { id: Vista; rotulo: string; n: number }[] = [
     { id: "todos", rotulo: "Todos", n: itens.length },
-    { id: "conferir", rotulo: "Para conferir", n: itens.filter(precisaConferir).length },
+    { id: "conferir", rotulo: "Para conferir", n: contarParaConferir(itens) },
     { id: "fora", rotulo: "Fora da relação", n: itens.filter((e) => !e.incluido).length },
   ];
 

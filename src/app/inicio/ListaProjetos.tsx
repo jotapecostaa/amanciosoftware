@@ -15,6 +15,7 @@ import { useConsulta } from "../../lib/db/useConsulta";
 import { precisaConferir } from "../../lib/dominio/consistencia";
 import type { Projeto } from "../../lib/dominio/tipos";
 import { ROTULO_ETAPA, formatarData, rotuloOrcamento } from "../../lib/formatos";
+import { pararAnalise } from "../analise/acompanhar";
 
 const destino = (p: Projeto) => `/projeto/${p.id}/${p.etapa === "enviado" || p.etapa === "analisando" ? "analise" : "revisao"}`;
 
@@ -109,7 +110,10 @@ export function ListaProjetos() {
         rotuloConfirmar="Excluir"
         aoFechar={() => setExcluindo(null)}
         aoConfirmar={async () => {
-          if (excluindo) await repo.excluirProjeto(excluindo.id);
+          if (excluindo) {
+            pararAnalise(excluindo.id); // análise rodando em segundo plano: para de gastar a cota e de gravar
+            await repo.excluirProjeto(excluindo.id);
+          }
           setExcluindo(null);
         }}
       >

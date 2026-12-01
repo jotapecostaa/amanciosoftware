@@ -10,7 +10,7 @@
  *   regra de três. A escala fica salva na página.
  */
 import { Check, Crop, FileQuestion, Focus, Maximize, Ruler, X, ZoomIn, ZoomOut } from "lucide-react";
-import { useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Miniatura } from "../../components/Miniatura";
 import { Botao } from "../../components/ui/Botao";
 import { CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
@@ -70,16 +70,7 @@ function BotaoZoom({ rotulo, aoClicar, desativado, ativo, children }: { rotulo: 
   );
 }
 
-export function VisorPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, aoDefinirCaixa, aoSairDoRecorte, aoMedir }: VisorPaginaProps) {
-  const moldura = useRef<HTMLDivElement>(null);
-  const area = useRef<HTMLDivElement>(null);
-  const inicioArrasto = useRef<Ponto | null>(null);
-  const arrasto = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
-  const [desenho, setDesenho] = useState<Caixa | null>(null);
-  const [zoom, setZoom] = useState(1);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [regua, setRegua] = useState<Regua | null>(null);
-
+export function VisorPagina({ pagina, ...resto }: VisorPaginaProps) {
   if (!pagina) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-cartao border border-dashed border-linha px-6 py-16 text-center text-sm text-suave">
@@ -88,6 +79,18 @@ export function VisorPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, a
       </div>
     );
   }
+  return <VisorComPagina pagina={pagina} {...resto} />;
+}
+
+function VisorComPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, aoDefinirCaixa, aoSairDoRecorte, aoMedir }: VisorPaginaProps & { pagina: PaginaSalva }) {
+  const moldura = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const inicioArrasto = useRef<Ponto | null>(null);
+  const arrasto = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const [desenho, setDesenho] = useState<Caixa | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [regua, setRegua] = useState<Regua | null>(null);
 
   const comRegua = regua !== null && !modoRecorte;
   const desenhando = modoRecorte || comRegua;
@@ -111,6 +114,22 @@ export function VisorPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, a
     setPos(limitar(novo, px - (px - pos.x) * fator, py - (py - pos.y) * fator));
   };
   const nivel = (passo: 1 | -1) => NIVEIS[Math.max(0, Math.min(NIVEIS.length - 1, NIVEIS.indexOf(zoom) + passo))] ?? 1;
+
+  /** Ctrl/⌘ + roda: zoom no ponto do mouse. */
+  const aoRodar = useEffectEvent((e: WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const r = moldura.current!.getBoundingClientRect();
+    aplicarZoom(nivel(e.deltaY < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
+  });
+  // Ouvinte nativo "não passivo": o onWheel do React é passivo e não consegue impedir
+  // o navegador de aumentar o site inteiro junto.
+  useEffect(() => {
+    const m = moldura.current!;
+    const ouvir = (e: WheelEvent) => aoRodar(e);
+    m.addEventListener("wheel", ouvir, { passive: false });
+    return () => m.removeEventListener("wheel", ouvir);
+  }, []);
 
   /** Enquadra a caixa destacada no centro, com zoom. */
   const verDestaque = () => {
@@ -147,7 +166,7 @@ export function VisorPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, a
       setRegua({ ...regua, erro: !cotaMm ? "Digite a medida da cota (ex.: 4,00 ou 4000)." : "Traço curto demais: arraste de uma ponta à outra da cota." });
       return;
     }
-    await repo.salvarEscalaPagina(pagina!.id, { mmPorPx, cotaMm, origem: "manual" });
+    await repo.salvarEscalaPagina(pagina.id, { mmPorPx, cotaMm, origem: "manual" });
     setRegua({ etapa: "medir", linha: null, cota: "" });
   }
 
@@ -169,12 +188,6 @@ export function VisorPagina({ pagina, nomeArquivo, caixa, trecho, modoRecorte, a
           ref={moldura}
           className={`relative overflow-hidden rounded-cartao border border-linha bg-white ${zoom > 1 && !desenhando ? "cursor-grab active:cursor-grabbing" : ""} ${desenhando ? "cursor-crosshair" : ""} touch-none`}
           style={{ aspectRatio: `${pagina.largura} / ${pagina.altura}` }}
-          onWheel={(e: WheelEvent) => {
-            if (!e.ctrlKey && !e.metaKey) return;
-            e.preventDefault();
-            const r = e.currentTarget.getBoundingClientRect();
-            aplicarZoom(nivel(e.deltaY < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
-          }}
           onDoubleClick={(e) => {
             if (desenhando) return;
             const r = e.currentTarget.getBoundingClientRect();

@@ -50,6 +50,18 @@ export function desfazerNoItem(atual: Esquadria, d: DesfazerItem, suprema: Confi
   return reavaliar(resultado as unknown as Esquadria, suprema);
 }
 
+/**
+ * Leva para o item `atual` (como está no banco agora) só os campos que mudaram de
+ * `de` para `para`. A resposta do Deca demora: o que a pessoa editou nesse meio-tempo fica.
+ */
+export function transportar(atual: Esquadria, de: Esquadria, para: Esquadria, suprema: ConfigSuprema): Esquadria {
+  const mudaram = (Object.keys(para) as (keyof Esquadria)[]).filter((k) => !DERIVADOS.has(k) && !iguais(de[k], para[k]));
+  if (mudaram.length === 0) return atual;
+  const resultado: Record<string, unknown> = { ...atual };
+  for (const k of mudaram) resultado[k] = para[k];
+  return reavaliar(resultado as unknown as Esquadria, suprema);
+}
+
 export interface ResultadoAcao {
   ok: boolean;
   texto: string;

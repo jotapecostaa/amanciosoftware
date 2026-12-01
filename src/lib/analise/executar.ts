@@ -11,6 +11,7 @@
  * Se o Gemini avisar que o limite do DIA acabou, para e devolve "limite_diario";
  * a próxima execução continua do ponto onde parou. Resposta inválida da IA é
  * refeita uma vez; se falhar de novo, aquelas páginas viram um aviso "conferir".
+ * Cancelada (`sinal`): o que estava no ar termina, mas nada mais é gravado.
  */
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
@@ -82,6 +83,20 @@ function descreverPaginas(paginas: RefPagina[]): string {
   const nums = paginas.map((p) => p.pagina);
   if (nums.length === 1) return `página ${nums[0]}`;
   return `páginas ${nums.slice(0, -1).join(", ")} e ${nums.at(-1)}`;
+}
+
+/**
+ * Confere o mapa da IA com as páginas reais: página que ela esqueceu entra como "pode
+ * ter esquadria" (é lida mesmo assim); página que não existe no projeto sai.
+ * Sem isso, uma página esquecida nunca era lida, e um mapa vazio dava 0 itens.
+ */
+export function completarMapa(mapa: MapaProjeto | null, paginas: { arquivoId: string; numero: number }[]): MapaProjeto {
+  const daIa = new Map((mapa?.paginas ?? []).map((p) => [chavePagina(p), p]));
+  return {
+    paginas: paginas.map(
+      (p) => daIa.get(`${p.arquivoId}:${p.numero}`) ?? { arquivoId: p.arquivoId, pagina: p.numero, tipo: "outro", temEsquadria: true },
+    ),
+  };
 }
 
 /** Divide as páginas com esquadria em blocos; o quadro de esquadrias vai junto como contexto. */
@@ -190,6 +205,7 @@ async function processarImagensDoLote(
       atualizados.push({ ...e, imagem: { tipo: "projeto", origem: { ...e.imagem.origem!, caixa }, recorte } });
     }
   }
+  sinal?.throwIfAborted();
   await banco.itens.bulkPut(atualizados);
 }
 
@@ -248,10 +264,14 @@ export async function executarAnalise(
   // Já concluída: não lê de novo (duplicaria itens e gastaria a cota do Gemini).
   if (progresso?.etapa === "concluido") return "concluido";
 
+  sinal?.throwIfAborted();
   await repo.atualizarProjeto(projetoId, { etapa: "analisando" });
   const entrada = await montarEntrada(projetoId);
 
+  /** Cancelada (Parar ou projeto excluído): sobe AbortError antes de gravar qualquer coisa. */
+  const vivo = () => sinal?.throwIfAborted();
   const salvar = async (p: ProgressoSalvo) => {
+    vivo();
     progresso = p;
     await repo.gravarProgresso(p);
   };
@@ -267,10 +287,7 @@ export async function executarAnalise(
     if (!progresso) {
       aoProgresso({ etapa: "mapa", concluido: 0, total: 1, mensagem: "Lendo as páginas do projeto" });
       const mapa = mapaSchema.safeParse(await comNovaTentativa(() => analisador.mapear(entrada, sinal)));
-      const paginasMapa: MapaProjeto = mapa.success
-        ? mapa.data
-        : { paginas: entrada.paginas.map((p) => ({ arquivoId: p.arquivoId, pagina: p.numero, tipo: "outro", temEsquadria: true })) };
-      const blocos = montarBlocos(paginasMapa, tamanhoBloco);
+      const blocos = montarBlocos(completarMapa(mapa.success ? mapa.data : null, entrada.paginas), tamanhoBloco);
       await salvar({ projetoId, etapa: "extracao", concluido: 0, total: blocos.length, pendente: blocos.map((b) => b.id), dados: { blocos } });
     }
 
@@ -281,7 +298,9 @@ export async function executarAnalise(
         const bloco = blocos.find((b) => b.id === id)!;
         const { concluido, total } = progresso!;
         aoProgresso({ etapa: "extracao", concluido, total, mensagem: `Lendo esquadrias da ${descreverPaginas(bloco.paginas)}` });
-        await repo.salvarItens(projetoId, await extrairBloco(analisador, entrada, bloco, projetoId, sinal));
+        const itens = await extrairBloco(analisador, entrada, bloco, projetoId, sinal);
+        vivo();
+        await repo.salvarItens(projetoId, itens);
         await concluir(id);
       });
       const itens = await repo.listarItens(projetoId);
@@ -304,6 +323,7 @@ export async function executarAnalise(
 
     // 4. Regras
     aoProgresso({ etapa: "regras", concluido: 0, total: 1, mensagem: "Conferindo medidas e linha Suprema" });
+    vivo();
     await aplicarRegras(projetoId);
     await salvar({ ...progresso!, etapa: "concluido", concluido: 1, total: 1, pendente: [] });
     await repo.atualizarProjeto(projetoId, { etapa: "revisao" });

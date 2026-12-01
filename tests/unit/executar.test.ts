@@ -189,4 +189,44 @@ describe("executarAnalise", () => {
     expect(segunda.chamadas.extrair).toBe(0);
     expect(await repo.listarItens(projetoId)).toHaveLength(1);
   });
+
+  it("mapa da IA esqueceu uma página: ela é lida mesmo assim (nenhuma página fica de fora)", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(3);
+    const base = criarAnalisadorSimulado([1, 2, 3].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    const ia = { ...base, mapear: async (e: Parameters<typeof base.mapear>[0]) => ({ paginas: ((await base.mapear(e)) as { paginas: unknown[] }).paginas.slice(0, 2) }) };
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 });
+    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor).sort()).toEqual(["J01", "J02", "J03"]);
+  });
+
+  it("mapa vazio ou com página que não existe: lê todas as páginas reais e ignora a inventada", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(3);
+    const base = criarAnalisadorSimulado([1, 2, 3].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    const lidas: number[] = [];
+    const ia = {
+      ...base,
+      mapear: async () => ({ paginas: [{ arquivoId: "inventado", pagina: 9, tipo: "planta", temEsquadria: true }] }),
+      extrair: async (...a: Parameters<typeof base.extrair>) => {
+        lidas.push(...a[1].paginas.map((p) => p.pagina));
+        return base.extrair(...a);
+      },
+    };
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 });
+    expect(lidas.sort()).toEqual([1, 2, 3]);
+    expect(await repo.listarItens(projetoId)).toHaveLength(3);
+  });
+
+  it("cancelada (projeto excluído no meio): para de consultar e não grava mais nada", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(3);
+    const base = criarAnalisadorSimulado([1, 2, 3].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    const ia = { ...base, extrair: async (...a: Parameters<typeof base.extrair>) => (await new Promise((r) => setTimeout(r, 30)), base.extrair(...a)) };
+    const controle = new AbortController();
+    const rodando = executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1, sinal: controle.signal });
+    await new Promise((r) => setTimeout(r, 10));
+    controle.abort();
+    await repo.excluirProjeto(projetoId);
+    await expect(rodando).rejects.toMatchObject({ name: "AbortError" });
+    expect(base.chamadas.extrair).toBeLessThanOrEqual(3); // as que já estavam no ar
+    expect(await banco.itens.count()).toBe(0);
+    expect(await banco.progresso.count()).toBe(0);
+  });
 });

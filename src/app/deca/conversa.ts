@@ -10,7 +10,9 @@ import * as repo from "../../lib/db/repositorio";
 import { ordenarItens } from "../../lib/dominio/ordem";
 import { AJUSTE_MEMORIAS, chaveConversa, hojeLocal, memoriasQueValem, type Memoria } from "../../lib/memoria";
 import { lerConfigSuprema } from "../../lib/regras/configSuprema";
-import { aplicarAcoes, desfazerNoItem, type Desfazer } from "./acoes";
+import type { Esquadria } from "../../lib/dominio/tipos";
+import type { ConfigSuprema } from "../../lib/regras/configSuprema";
+import { aplicarAcoes, desfazerNoItem, transportar, type Aplicado, type Desfazer, type ResultadoAcao } from "./acoes";
 import type { Conversador, MensagemIa } from "./conversador";
 import { instrucaoDeca } from "./instrucao";
 import { lerRespostaDeca } from "./resposta";
@@ -80,7 +82,7 @@ export async function responder(opcoes: {
   if (!resposta) throw new Error("O Deca respondeu fora do formato. Tente de novo.");
 
   const aplicado = aplicarAcoes(resposta.acoes, { projetoId: projeto?.id ?? null, itens, memorias: todasMemorias, suprema });
-  if (projeto && aplicado.itens.length) await repo.salvarItens(projeto.id, aplicado.itens);
+  const resultados = projeto && aplicado.itens.length ? await gravarNoItemAtual(projeto.id, itens, aplicado, suprema) : aplicado.resultados;
   if (aplicado.memorias !== todasMemorias) await repo.gravarAjuste(AJUSTE_MEMORIAS, aplicado.memorias);
   if (aplicado.correcoes.length) {
     let correcoes = await repo.lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []);
@@ -91,10 +93,27 @@ export async function responder(opcoes: {
   const mensagem = novaMensagem(
     "deca",
     resposta.resposta.trim(),
-    aplicado.resultados.map(({ ok, texto }) => ({ ok, texto })),
+    resultados.map(({ ok, texto }) => ({ ok, texto })),
   );
   await gravarConversa(projetoId, [...(await lerConversa(projetoId)), mensagem]);
-  return { id: mensagem.id, desfazer: aplicado.resultados.map((r) => r.desfazer) };
+  return { id: mensagem.id, desfazer: resultados.map((r) => r.desfazer) };
+}
+
+/**
+ * Grava as mudanças do Deca sobre os itens como estão AGORA no banco (a pessoa pode ter
+ * editado durante a espera da resposta): só os campos que ele mudou. Item apagado
+ * nesse meio-tempo não volta; a ação vira "não deu".
+ */
+async function gravarNoItemAtual(projetoId: string, lidos: Esquadria[], aplicado: Aplicado, suprema: ConfigSuprema): Promise<ResultadoAcao[]> {
+  const comoLeu = new Map(lidos.map((e) => [e.id, e]));
+  const agora = new Map((await banco.itens.bulkGet(aplicado.itens.map((e) => e.id))).flatMap((e) => (e ? [[e.id, e] as const] : [])));
+  const levar = (e: Esquadria) => transportar(agora.get(e.id)!, comoLeu.get(e.id)!, e, suprema);
+  await repo.salvarItens(projetoId, aplicado.itens.filter((e) => agora.has(e.id)).map(levar));
+  return aplicado.resultados.map((r) => {
+    if (r.desfazer?.tipo !== "item") return r;
+    if (!agora.has(r.desfazer.antes.id)) return { ok: false, texto: `${r.texto} — não deu: o item foi apagado enquanto eu pensava.` };
+    return { ...r, desfazer: { ...r.desfazer, antes: levar(r.desfazer.antes), depois: levar(r.desfazer.depois) } };
+  });
 }
 
 /**

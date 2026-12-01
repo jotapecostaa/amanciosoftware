@@ -15,6 +15,9 @@ const fora = esquadria({ codigo: campoOk("P02"), incluido: false, medida: { valo
 describe("filtrarItens", () => {
   it("'para conferir' olha qualquer campo com selo conferir ou estimado", () => {
     expect(filtrarItens([j01, comConferir], { ...todos, vista: "conferir" })).toEqual([comConferir]);
+    // Fora da relação não entra (bate com o "N para conferir" do topo da revisão).
+    expect(filtrarItens([j01, comConferir, fora], { ...todos, vista: "conferir" })).toEqual([comConferir]);
+    expect(contarParaConferir([j01, comConferir, fora])).toBe(1);
   });
 
   it("'fora da relação' mostra só os excluídos", () => {
