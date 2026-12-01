@@ -44,14 +44,16 @@ describe("comNovaTentativa", () => {
     expect(chamadas).toBe(1);
   });
 
-  it("tenta de novo em servidor sobrecarregado (503)", async () => {
+  it("servidor lotado (5xx) sobe na hora: o pedidor do Gemini já esperou e tentou os outros modelos", async () => {
     let chamadas = 0;
-    const r = await comNovaTentativa(async () => {
-      chamadas++;
-      if (chamadas === 1) throw Object.assign(new Error("overloaded"), { status: 503 });
-      return 1;
-    }, { esperaBaseMs: 1 });
-    expect(r).toBe(1);
+    const lotado = Object.assign(new Error("overloaded"), { status: 503 });
+    await expect(
+      comNovaTentativa(async () => {
+        chamadas++;
+        throw lotado;
+      }, { esperaBaseMs: 1 }),
+    ).rejects.toBe(lotado);
+    expect(chamadas).toBe(1);
   });
 
   it("erro que não é de limite (ex.: chave inválida 400) sobe sem nova tentativa", async () => {

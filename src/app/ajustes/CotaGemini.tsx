@@ -8,7 +8,7 @@
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { MODELOS_GRATIS } from "../../lib/analise/gemini";
+import { MODELOS_GRATIS } from "../../lib/analise/modelos";
 import { LINK_LIMITES_AI_STUDIO, gravarLimite, lerUso, proximaVirada, usoDeHoje, type UsoDoModelo } from "../../lib/analise/usoGemini";
 import { lerAjuste } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";

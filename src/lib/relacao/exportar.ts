@@ -8,7 +8,7 @@ import { modeloWVetro } from "../dominio/modeloWVetro";
 import { agruparPorTipo } from "../dominio/ordem";
 import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
 import { ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
-import { nomeArquivoRelacao } from "./gerar";
+import { nomeArquivoRelacao } from "./nomes";
 
 const PERSIANA = { sim: "sim", nao: "não" } as const;
 const CONFIANCA = { alta: "alta", media: "média", baixa: "baixa" } as const;

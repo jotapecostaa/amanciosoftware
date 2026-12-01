@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { gerarRelacaoPdf, nomeArquivoRelacao } from "../../src/lib/relacao/gerar";
+import { gerarRelacaoPdf } from "../../src/lib/relacao/gerar";
+import { nomeArquivoRelacao } from "../../src/lib/relacao/nomes";
 import { registrarFontes } from "../../src/lib/relacao/fontes";
 import type { Projeto } from "../../src/lib/dominio/tipos";
 import { campoOk, comMedida, esquadria } from "./fabrica";

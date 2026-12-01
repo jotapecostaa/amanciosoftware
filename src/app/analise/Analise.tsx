@@ -18,6 +18,7 @@ import { useConsulta } from "../../lib/db/useConsulta";
 import { plural } from "../../lib/formatos";
 import { explicarErroGemini } from "../../lib/analise/errosGemini";
 import { CotaGemini } from "../ajustes/CotaGemini";
+import { acompanharAnalise } from "./acompanhar";
 import { obterAnalisador } from "./obterAnalisador";
 
 type Estado = "rodando" | "sem_chave" | "limite" | "erro";
@@ -29,21 +30,14 @@ const ETAPAS: { id: EtapaAnalise; rotulo: string; Icone: LucideIcon }[] = [
   { id: "regras", rotulo: "Medidas e linha Suprema", Icone: ListChecks },
 ];
 
-/** Uma execução por projeto, mesmo com o React montando a tela duas vezes (modo estrito). */
-const emAndamento = new Map<string, Promise<ResultadoExecucao | "sem_chave">>();
-
-function iniciar(projetoId: string, busca: string, aoProgresso: (p: Progresso) => void, aoTrocarModelo: (modelo: string) => void) {
-  let execucao = emAndamento.get(projetoId);
-  if (!execucao) {
-    execucao = (async () => {
-      const analisador = await obterAnalisador(busca, aoTrocarModelo);
-      if (!analisador) return "sem_chave" as const;
-      return executarAnalise(projetoId, analisador, aoProgresso);
-    })().finally(() => emAndamento.delete(projetoId));
-    emAndamento.set(projetoId, execucao);
-  }
-  return execucao;
-}
+/** Roda a análise (ou sem chave, avisa). O acompanhar garante uma execução por projeto. */
+const rodarAnalise =
+  (projetoId: string, busca: string) =>
+  async (aoProgresso: (p: Progresso) => void, aoTrocarModelo: (modelo: string) => void): Promise<ResultadoExecucao | "sem_chave"> => {
+    const analisador = await obterAnalisador(busca, aoTrocarModelo);
+    if (!analisador) return "sem_chave";
+    return executarAnalise(projetoId, analisador, aoProgresso);
+  };
 
 export function Analise() {
   const { id = "" } = useParams();
@@ -67,12 +61,8 @@ export function Analise() {
 
   useEffect(() => {
     let ativo = true;
-    iniciar(
-      id,
-      search,
-      (p) => ativo && setProgresso(p),
-      (m) => ativo && setReserva(m),
-    )
+    const { promessa, parar } = acompanharAnalise(id, rodarAnalise(id, search), { progresso: setProgresso, reserva: setReserva });
+    promessa
       .then((r) => {
         if (!ativo) return;
         if (r === "concluido") navegar(`/projeto/${id}/revisao${search}`, { replace: true });
@@ -87,6 +77,7 @@ export function Analise() {
       });
     return () => {
       ativo = false;
+      parar();
     };
   }, [id, search, navegar, rodada]);
 

@@ -13,7 +13,7 @@ import { precisaConferir } from "../../lib/dominio/consistencia";
 import type { Projeto } from "../../lib/dominio/tipos";
 import { plural } from "../../lib/formatos";
 import { gerarCsv, nomeArquivoCsv } from "../../lib/relacao/exportar";
-import { gerarRelacaoPdf, nomeArquivoRelacao } from "../../lib/relacao/gerar";
+import { nomeArquivoRelacao } from "../../lib/relacao/nomes";
 import { prepararImagens } from "../../lib/relacao/imagens";
 import { prepararItensDaRelacao } from "../../lib/relacao/preparar";
 import { imprimirPdf } from "../../lib/relacao/imprimir";
@@ -43,6 +43,7 @@ export function Relacao() {
       const projeto = await repo.lerProjeto(id);
       if (!projeto) throw new Error("Projeto não encontrado.");
       const itens = await prepararItensDaRelacao(id);
+      const { gerarRelacaoPdf } = await import("../../lib/relacao/gerar"); // biblioteca de PDF só aqui
       const pdf = await gerarRelacaoPdf(projeto, itens, await prepararImagens(itens));
       if (!ativo) return;
       url = URL.createObjectURL(pdf);

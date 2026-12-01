@@ -4,7 +4,7 @@
  * simples que imitam o formato da resposta (para testar sem chave e sem rede).
  */
 import type { Content } from "@google/genai";
-import { criarPedidorGemini } from "../../lib/analise/gemini";
+import type { PedidoGemini } from "../../lib/analise/gemini";
 import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { lerAjuste } from "../../lib/db/repositorio";
 import { AJUSTE_CHAVE, lerModelo, modoDemonstracao } from "../analise/obterAnalisador";
@@ -36,10 +36,14 @@ export function paraConteudos(historico: MensagemIa[]): Content[] {
   return conteudos;
 }
 
+/** O SDK do Google só é baixado na primeira mensagem (não pesa a abertura do site). */
 export function criarConversadorGemini(config: { chave: string; modelo: string }): Conversador {
-  const pedir = criarPedidorGemini({ ...config, uso: registroUsoGemini });
+  let pedidor: Promise<(pedido: PedidoGemini) => Promise<unknown>> | undefined;
   return {
-    responder: (historico, sistema, sinal) => pedir({ contents: paraConteudos(historico), schema: respostaDecaSchema, sistema, sinal }),
+    async responder(historico, sistema, sinal) {
+      pedidor ??= import("../../lib/analise/gemini").then((m) => m.criarPedidorGemini({ ...config, uso: registroUsoGemini }));
+      return (await pedidor)({ contents: paraConteudos(historico), schema: respostaDecaSchema, sistema, sinal });
+    },
   };
 }
 

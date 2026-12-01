@@ -1,8 +1,10 @@
 /**
  * Novas tentativas automáticas nas chamadas à IA.
  *
- * - Limite por minuto (HTTP 429) ou servidor ocupado (500/503/504): espera e tenta
- *   de novo, com espera dobrando a cada vez (ou o tempo que o próprio Gemini pedir).
+ * - Limite por minuto (HTTP 429): espera e tenta de novo, com espera dobrando a cada
+ *   vez (ou o tempo que o próprio Gemini pedir).
+ * - Servidor lotado (5xx) não é repetido aqui: o pedidor do Gemini já esperou e tentou
+ *   os outros modelos; repetir de novo deixava a tela minutos parada antes do erro.
  * - Limite do DIA (cota "PerDay"): para na hora com `LimiteDiarioError`.
  *   O progresso fica salvo e a análise continua no dia seguinte.
  * - Cota zero ("limit: 0"): o modelo não está no plano grátis; sobe na hora
@@ -19,7 +21,6 @@ export class LimiteDiarioError extends Error {
   }
 }
 
-const REPETIVEIS = new Set([429, 500, 503, 504]);
 const ESPERA_MAXIMA_MS = 60_000;
 
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,7 +45,7 @@ export async function comNovaTentativa<T>(
       const mensagem = String((erro as Error)?.message ?? "");
       if (status === 429 && semCotaNoGratis(mensagem)) throw erro;
       if (status === 429 && /PerDay/i.test(mensagem)) throw new LimiteDiarioError();
-      if (!status || !REPETIVEIS.has(status) || tentativa >= tentativas) throw erro;
+      if (status !== 429 || tentativa >= tentativas) throw erro;
       await dormir(esperaPedida(mensagem) ?? esperaBaseMs * 2 ** (tentativa - 1));
     }
   }

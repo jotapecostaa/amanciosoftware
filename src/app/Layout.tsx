@@ -4,12 +4,11 @@
  * A troca de tela usa View Transitions do navegador (suave, sem biblioteca).
  */
 import { FilePlus2, Home, Settings } from "lucide-react";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Logo } from "../components/marca/Logo";
 import { ProvedorAvisos } from "../components/ui/Avisos";
 import { RostoDeca } from "./deca/Mascote";
-import { PainelDeca } from "./deca/PainelDeca";
 
 const NAVEGACAO = [
   { para: "/", rotulo: "Início", Icone: Home },
@@ -28,6 +27,10 @@ export function telaAtual(caminho: string): { projetoId: string | null; tela: st
 }
 
 /** Rodapé discreto: uma linha de texto, para não tirar o foco do sistema. */
+/** O painel do Deca (e o que ele usa) só é baixado quando a pessoa chega perto do botão ou abre. */
+const carregarPainel = () => import("./deca/PainelDeca");
+const PainelDeca = lazy(() => carregarPainel().then((m) => ({ default: m.PainelDeca })));
+
 function Rodape() {
   return <footer className="mt-12 px-4 py-6 text-center text-xs text-suave">Amancio Esquadrias · Joinville-SC</footer>;
 }
@@ -36,6 +39,8 @@ export function Layout() {
   const { pathname } = useLocation();
   const { projetoId, tela } = telaAtual(pathname);
   const [decaAberto, setDecaAberto] = useState(false);
+  /** Depois da primeira abertura o painel fica montado (fechado = hidden), guardando a conversa na tela. */
+  const [decaMontado, setDecaMontado] = useState(false);
   const botaoDeca = useRef<HTMLButtonElement>(null);
   const fecharDeca = () => {
     setDecaAberto(false);
@@ -77,9 +82,15 @@ export function Layout() {
               <button
                 ref={botaoDeca}
                 type="button"
-                onClick={() => (decaAberto ? fecharDeca() : setDecaAberto(true))}
+                onClick={() => {
+                  if (decaAberto) return fecharDeca();
+                  setDecaMontado(true);
+                  setDecaAberto(true);
+                }}
+                onPointerEnter={() => void carregarPainel()}
+                onFocus={() => void carregarPainel()}
                 aria-expanded={decaAberto}
-                aria-controls="painel-deca"
+                aria-controls={decaMontado ? "painel-deca" : undefined}
                 aria-label="Deca, assistente"
                 className={`ml-1 flex h-11 items-center gap-2 rounded-full border pr-3 pl-1.5 max-sm:pr-1.5 text-sm font-medium transition-colors duration-200 ease-suave ${
                   decaAberto ? "border-acao/60 bg-superficie-2 text-texto" : "border-linha text-suave hover:text-texto"
@@ -95,7 +106,11 @@ export function Layout() {
           <Outlet />
         </main>
         <Rodape />
-        <PainelDeca aberto={decaAberto} aoFechar={fecharDeca} projetoId={projetoId} tela={tela} />
+        {decaMontado && (
+          <Suspense fallback={null}>
+            <PainelDeca aberto={decaAberto} aoFechar={fecharDeca} projetoId={projetoId} tela={tela} />
+          </Suspense>
+        )}
       </div>
     </ProvedorAvisos>
   );

@@ -4,7 +4,7 @@
  */
 import type { Analisador } from "../../lib/analise/analisador";
 import { criarAnalisadorDemonstracao } from "../../lib/analise/demonstracao";
-import { MODELO_PADRAO, criarAnalisadorGemini } from "../../lib/analise/gemini";
+import { MODELO_PADRAO } from "../../lib/analise/modelos";
 import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { lerAjuste } from "../../lib/db/repositorio";
 
@@ -27,5 +27,6 @@ export async function obterAnalisador(busca: string, aoTrocarModelo?: (modelo: s
   if (modoDemonstracao(busca)) return criarAnalisadorDemonstracao();
   const chave = (await lerAjuste<string>(AJUSTE_CHAVE, "")).trim();
   if (!chave) return null;
+  const { criarAnalisadorGemini } = await import("../../lib/analise/gemini"); // SDK do Google só aqui
   return criarAnalisadorGemini({ chave, modelo: await lerModelo(), aoTrocarModelo, uso: registroUsoGemini });
 }
