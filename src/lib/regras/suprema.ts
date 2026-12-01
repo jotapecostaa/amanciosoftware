@@ -15,6 +15,7 @@
  * As regras de um tipo vão da mais leve para a mais reforçada; vale a primeira que passa.
  */
 import { ROTULO_TIPO, type AvaliacaoSuprema, type Esquadria, type Tipo } from "../dominio/tipos";
+import { normalizar } from "./texto";
 
 export interface CurvaSuprema {
   /** Pressão de ensaio em kg/m². */
@@ -99,6 +100,30 @@ const FOLHAS_COMUNS: Record<Tipo, number> = {
   outro: 1,
 };
 
+/**
+ * Modelos que as regras de fábrica NÃO cobrem: em vez de forçar uma regra que não é
+ * do modelo (ex.: janela de canto avaliada como janela central), devolve o motivo do
+ * "avaliar". null = o modelo é coberto pelas regras do tipo.
+ */
+function modeloSemDiagrama(tipo: Tipo, modelo: string | null): string | null {
+  const t = normalizar(modelo ?? "");
+  if (tipo === "janela" || tipo === "porta_correr" || tipo === "porta_janela") {
+    const especial = [
+      ["canto", "janela de canto"],
+      ["camarao", "camarão"],
+      ["pivot", "pivotante"],
+      ["guilhotina", "guilhotina"],
+      ["venezian", "veneziana"],
+      ["abrir", "de abrir"],
+    ].find(([palavra]) => t.includes(palavra!));
+    if (especial) return `Modelo ${especial[1]}: as regras cadastradas são de correr comum, sem diagrama para esse modelo. Conferir no catálogo do fornecedor.`;
+  }
+  if ((tipo === "maxim_ar" || tipo === "basculante") && /fix|bandeira|sobre|travessa/.test(t)) {
+    return "Conjunto com fixo/bandeira: o limite do catálogo é da folha móvel (até 900 × 900 mm, pág. 27). Conferir a medida da folha.";
+  }
+  return null;
+}
+
 type Veredito = { passa: true; nota: string } | { passa: false; nota: string };
 
 /** Avalia uma regra de limites fixos. */
@@ -145,6 +170,9 @@ export function avaliarSuprema(e: Esquadria, regras: RegraSuprema[], pressao = P
   if (e.medida.status === "conferir") return { resultado: "avaliar", nota: "Medida a conferir antes de avaliar." };
   if (!tipo) return { resultado: "avaliar", nota: "Tipo não identificado." };
 
+  const especial = modeloSemDiagrama(tipo, e.modelo.valor);
+  if (especial) return { resultado: "avaliar", nota: especial };
+
   // Sem número de folhas no modelo, supõe o mais comum do tipo e avisa.
   const folhasLidas = folhasDoModelo(e.modelo.valor);
   const folhas = folhasLidas ?? FOLHAS_COMUNS[tipo];
@@ -165,16 +193,44 @@ export function avaliarSuprema(e: Esquadria, regras: RegraSuprema[], pressao = P
   ].filter(Boolean);
   const aviso = avisos.length ? ` (${avisos.join("; ")})` : "";
 
-  let ultimo: { regra: RegraSuprema; nota: string } | undefined;
-  for (const r of confiaveis) {
-    const v = avaliarRegra(r, medida.largura, medida.altura, pressao);
-    if (v.passa) {
-      const obs = r.obs ? ` ${r.obs}.` : "";
-      return { resultado: "atende", regraId: r.id, nota: `Atende: ${nomeDe(r)}, ${v.nota}. Fonte: ${fonteDe(r)}${aviso}.${obs}` };
-    }
-    ultimo = { regra: r, nota: v.nota };
+  const v = primeiraQuePassa(confiaveis, medida.largura, medida.altura, pressao);
+  const sugestao = sugerirFolhas(regras, tipo, folhas, medida.largura, medida.altura, pressao, v.passou ? v.leve : false);
+  const extra = sugestao ? { sugestao } : {};
+  if (v.passou) {
+    const obs = v.regra.obs ? ` ${v.regra.obs}.` : "";
+    return { resultado: "atende", regraId: v.regra.id, nota: `Atende: ${nomeDe(v.regra)}, ${v.nota}. Fonte: ${fonteDe(v.regra)}${aviso}.${obs}`, ...extra };
   }
-  const { regra, nota } = ultimo!;
-  const nem = confiaveis.length > 1 ? `nem com ${nomeDe(regra)}` : nomeDe(regra);
-  return { resultado: "nao_atende", regraId: regra.id, nota: `Não atende ${nem}: ${nota}. Fonte: ${fonteDe(regra)}${aviso}.` };
+  const nem = confiaveis.length > 1 ? `nem com ${nomeDe(v.regra)}` : nomeDe(v.regra);
+  return { resultado: "nao_atende", regraId: v.regra.id, nota: `Não atende ${nem}: ${v.nota}. Fonte: ${fonteDe(v.regra)}${aviso}.`, ...extra };
+}
+
+type Passagem = { passou: true; regra: RegraSuprema; nota: string; leve: boolean } | { passou: false; regra: RegraSuprema; nota: string };
+
+/** Primeira regra (da mais leve para a reforçada) que passa; `leve` = passou já na primeira. */
+function primeiraQuePassa(confiaveis: RegraSuprema[], largura: number, altura: number, pressao: number): Passagem {
+  let ultimo: Passagem | undefined;
+  for (const [i, r] of confiaveis.entries()) {
+    const v = avaliarRegra(r, largura, altura, pressao);
+    if (v.passa) return { passou: true, regra: r, nota: v.nota, leve: i === 0 };
+    ultimo = { passou: false, regra: r, nota: v.nota };
+  }
+  return ultimo!;
+}
+
+/**
+ * Sugestão de orçamentista: a mesma medida com outro nº de folhas cabe na Suprema
+ * (ou cabe sem reforço)? Ex.: janela 2 folhas larga demais → "faça com 04 folhas".
+ * Só sugere quando melhora: do "não atende" para "atende", ou do reforço para o simples.
+ */
+function sugerirFolhas(regras: RegraSuprema[], tipo: Tipo, folhasAtuais: number, largura: number, altura: number, pressao: number, jaLeve: boolean): string | undefined {
+  if (jaLeve) return undefined;
+  const doTipo = regras.filter((r) => r.tipo === tipo && r.confiavel && r.folhas);
+  const opcoes = [...new Set(doTipo.flatMap((r) => r.folhas!))].filter((f) => f !== folhasAtuais).sort((a, b) => a - b);
+  for (const f of opcoes) {
+    const v = primeiraQuePassa(doTipo.filter((r) => r.folhas!.includes(f)), largura, altura, pressao);
+    if (!v.passou) continue;
+    const como = v.leve ? "com perfis simples, sem reforço" : `com ${nomeDe(v.regra)}`;
+    return `Sugestão: fazer com ${String(f).padStart(2, "0")} folhas — cabe na Suprema ${como} (${fonteDe(v.regra)}). Confirmar com o cliente.`;
+  }
+  return undefined;
 }

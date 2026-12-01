@@ -4,6 +4,7 @@
  *  - gerarCsv: planilha da relação (abre no Excel em português: ";" e BOM).
  * Medidas em mm, sem ponto de milhar (como se digita no W.Vetro).
  */
+import { modeloWVetro } from "../dominio/modeloWVetro";
 import { agruparPorTipo } from "../dominio/ordem";
 import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
 import { ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
@@ -18,7 +19,6 @@ function situacaoMedida(c: Campo<Medida>): string {
   return "a conferir";
 }
 
-const modeloOuTipo = (e: Esquadria) => e.modelo.valor ?? (e.tipo.valor ? ROTULO_TIPO[e.tipo.valor] : "tipo a conferir");
 const persiana = (e: Esquadria) => (e.persiana.valor ? PERSIANA[e.persiana.valor] : "não informada");
 
 /** "J01 · janela de correr 2 folhas · 1200 x 1000 mm (vão) · 2 un. · Quarto 1 · Vidro: … · Persiana: não" */
@@ -27,7 +27,7 @@ export function textoParaWVetro(e: Esquadria): string {
   const aviso = e.medida.status === "estimado" ? ", estimada: conferir" : e.medida.status === "conferir" ? ", conferir" : "";
   const partes = [
     e.codigo.valor ?? "sem código",
-    modeloOuTipo(e),
+    modeloWVetro(e),
     m ? `${m.largura} x ${m.altura} mm (${ROTULO_REFERENCIA[m.referencia]}${aviso})` : "medida a conferir",
     e.quantidade.valor ? `${e.quantidade.valor} un.` : "qtd. a conferir",
     e.ambiente.valor,
@@ -54,7 +54,7 @@ export function gerarCsv(_projeto: Projeto, itens: Esquadria[]): string {
   const linhas = agruparPorTipo(itens).flatMap((g) =>
     g.itens.map((e) =>
       [
-        e.codigo.valor, e.ambiente.valor, e.tipo.valor ? ROTULO_TIPO[e.tipo.valor] : "", e.modelo.valor, e.quantidade.valor,
+        e.codigo.valor, e.ambiente.valor, e.tipo.valor ? ROTULO_TIPO[e.tipo.valor] : "", modeloWVetro(e), e.quantidade.valor,
         e.medida.valor?.largura, e.medida.valor?.altura, e.medida.valor ? ROTULO_REFERENCIA[e.medida.valor.referencia] : "",
         situacaoMedida(e.medida), e.vidro.valor, e.acabamento.valor, persiana(e), ROTULO_SUPREMA[e.suprema.resultado], e.observacoesWVetro,
       ]

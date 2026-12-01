@@ -89,6 +89,8 @@ export interface AvaliacaoSuprema {
   regraId?: string;
   /** Explicação curta, com a fonte. */
   nota: string;
+  /** Outra montagem que cabe melhor (ex.: "fazer com 04 folhas"). */
+  sugestao?: string;
 }
 
 export interface ImagemEsquadria {

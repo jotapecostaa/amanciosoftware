@@ -12,7 +12,7 @@
  */
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
-import type { MedidaTipica } from "../regras/estimativa";
+import { garantirMedida, type MedidaTipica } from "../regras/estimativa";
 import { normalizarEsquadria } from "../dominio/consistencia";
 import { esquadriaIaSchema } from "../dominio/esquemas";
 import { itemVazio } from "../dominio/itemVazio";
@@ -20,7 +20,7 @@ import type { Caixa, Esquadria, Tipo } from "../dominio/tipos";
 import { banco, type PaginaSalva, type ProgressoSalvo } from "../db/banco";
 import * as repo from "../db/repositorio";
 import { recortar as recortarReal } from "../pdf/recortar";
-import { cruzar, mesclarRepetidos } from "../regras/cruzamento";
+import { cruzar, herdarMedida, mesclarRepetidos } from "../regras/cruzamento";
 import { calcularEscala, comprimentoCaixaPx, medidaPelaEscala, type EscalaPagina } from "../regras/escala";
 import { lerConfigSuprema } from "../regras/configSuprema";
 import { avaliarSuprema } from "../regras/suprema";
@@ -180,8 +180,10 @@ async function aplicarRegras(projetoId: string): Promise<void> {
   const excluidas = new Set(await repo.lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS));
   const tabela = await repo.lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS);
   const todos = await repo.listarItens(projetoId);
-  const medidos = await medirPelasEscalas(todos, await repo.listarPaginas(projetoId), tabela);
-  const finais = cruzar(mesclarRepetidos(medidos)).map((e) => ({
+  // Ordem: escala da planta → medida do mesmo código em outra página → junta e cruza →
+  // quem ainda ficar sem medida recebe a típica (todo item sai com medida).
+  const medidos = herdarMedida(await medirPelasEscalas(todos, await repo.listarPaginas(projetoId), tabela));
+  const finais = cruzar(mesclarRepetidos(medidos)).map((e) => garantirMedida(e, tabela)).map((e) => ({
     ...e,
     incluido: e.incluido && !(e.tipo.valor && excluidas.has(e.tipo.valor)),
     suprema: avaliarSuprema(e, regras, pressao),

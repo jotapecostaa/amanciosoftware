@@ -15,6 +15,7 @@ import { plural } from "../../lib/formatos";
 import { gerarCsv, nomeArquivoCsv } from "../../lib/relacao/exportar";
 import { gerarRelacaoPdf, nomeArquivoRelacao } from "../../lib/relacao/gerar";
 import { prepararImagens } from "../../lib/relacao/imagens";
+import { prepararItensDaRelacao } from "../../lib/relacao/preparar";
 import { imprimirPdf } from "../../lib/relacao/imprimir";
 
 interface Gerado {
@@ -41,7 +42,7 @@ export function Relacao() {
     (async () => {
       const projeto = await repo.lerProjeto(id);
       if (!projeto) throw new Error("Projeto não encontrado.");
-      const itens = (await repo.listarItens(id)).filter((e) => e.incluido);
+      const itens = await prepararItensDaRelacao(id);
       const pdf = await gerarRelacaoPdf(projeto, itens, await prepararImagens(itens));
       if (!ativo) return;
       url = URL.createObjectURL(pdf);

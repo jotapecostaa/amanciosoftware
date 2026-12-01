@@ -8,8 +8,7 @@
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { ROTULO_TIPO } from "../dominio/tipos";
 import { mm } from "../formatos";
-import { alturaPadraoDe } from "../regras/escala";
-import type { MedidaTipica } from "../regras/estimativa";
+import { alturaPadraoDe, type MedidaTipica } from "../regras/estimativa";
 import type { ArquivoEntrada, Bloco, RefPagina } from "./analisador";
 
 const faixa = ([a, b]: [number, number]) => (a === b ? mm(a) : `${mm(a)}–${mm(b)}`);
@@ -76,11 +75,20 @@ REGRAS — siga todas:
 ${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
 5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").
-6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro. modelo: descrição curta (ex.: "janela de correr 2 folhas", "maxim-ar 1 folha").
+6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro.
+   modelo: ANALISE O DESENHO como um orçamentista experiente, não encaixe em padrão. Olhe a vista/elevação/detalhe
+   da esquadria (e a planta, o corte e a legenda) e descreva o modelo como no W.Vetro: tipologia + nº de folhas com
+   2 dígitos + a composição real. Exemplos: "Janela de correr 02 folhas", "Janela de correr 04 folhas (2 fixas + 2 móveis)",
+   "Maxim-ar 01 folha com fixo inferior", "Maxim-ar 02 folhas sobre fixo", "Janela de canto de correr 04 folhas",
+   "Janela de correr 02 folhas com bandeira basculante", "Porta de giro 01 folha com bandeira fixa",
+   "Porta de correr 04 folhas com 2 fixas laterais", "Basculante 01 folha", "Janela camarão 03 folhas".
+   Diga sempre o que se vê: fixos (superior, inferior, laterais), bandeira (fixa, basculante, maxim-ar), canto/90°,
+   veneziana, travessas e divisões, arco, folhas móveis × fixas. O que não dá para ver: deixe fora e diga em observacoesWVetro.
+   Se o modelo foi deduzido do desenho (sem texto escrito), status "estimado" com base "leitura da elevação".
 7. vidro e acabamento: como escrito; sem informação, "conferir".
 8. persiana integrada: "sim" ou "nao" só se o projeto disser; senão valor null, status "conferir", base "Não informado no projeto".
 9. imagem: "projeto" se existe um desenho (vista, elevação ou detalhe) dessa esquadria; aponte a página em imagem.origem. Sem desenho: "ilustrativa".
-10. observacoesWVetro: dicas curtas para achar o modelo no W.Vetro (tipologia, nº de folhas, fixos, bandeira, sentido de abertura, o que conferir).
+10. observacoesWVetro: dicas curtas para lançar no W.Vetro (sentido de abertura, lado do fixo, medidas de cada parte, o que conferir).
 11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".`;
 }
 

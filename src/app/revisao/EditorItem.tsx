@@ -3,7 +3,7 @@
  * (botão "pág. N" leva o visor até lá) ou a base da estimativa, e permite
  * corrigir ou confirmar. Salva ao sair do campo.
  */
-import { Check, CheckCheck, ClipboardCopy, Crop, Image as IconeImagem, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
+import { Check, CheckCheck, ClipboardCopy, Crop, Image as IconeImagem, Lightbulb, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Selo } from "../../components/Selo";
 import { useAviso } from "../../components/ui/Avisos";
@@ -247,6 +247,12 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
             </span>
             <span className="text-suave"> — {item.suprema.nota}</span>
           </p>
+          {item.suprema.sugestao && (
+            <p className="flex items-start gap-2 rounded-xl bg-estimado-fundo px-3 py-2 text-sm text-estimado">
+              <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {item.suprema.sugestao}
+            </p>
+          )}
         </div>
 
         <label className="flex flex-col gap-1.5 sm:col-span-2">

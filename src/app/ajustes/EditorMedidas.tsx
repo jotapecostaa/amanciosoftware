@@ -10,8 +10,7 @@ import { CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { gravarAjuste } from "../../lib/db/repositorio";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
-import { alturaPadraoDe } from "../../lib/regras/escala";
-import type { MedidaTipica } from "../../lib/regras/estimativa";
+import { alturaPadraoDe, type MedidaTipica } from "../../lib/regras/estimativa";
 
 const ENTRADA = `${CLASSE_ENTRADA_COMPACTA} tabular-nums`;
 const salvar = (lista: MedidaTipica[]) => void gravarAjuste("regras.medidas", lista);

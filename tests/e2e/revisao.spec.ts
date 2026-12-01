@@ -101,3 +101,9 @@ test("régua: calibra numa cota conhecida e mede a janela por regra de três", a
   await expect(page.getByRole("button", { name: /^J01/ })).toContainText(/1\.[45]\d0 × 1\.000 mm/);
   await expect(page.getByRole("group", { name: "Medida" }).getByText(/medida com a régua/i)).toBeVisible();
 });
+
+test("modelo aparece no formato do W.Vetro na lista", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await expect(page.getByRole("button", { name: /^J01/ })).toContainText("Janela de correr 02 folhas");
+  await expect(page.getByRole("button", { name: /^J02/ })).toContainText("Maxim-ar 01 folha");
+});

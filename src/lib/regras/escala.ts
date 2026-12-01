@@ -9,7 +9,7 @@
  */
 import type { Caixa, Campo, MedicaoPlanta, Medida, Tipo } from "../dominio/tipos";
 import { mm } from "../formatos";
-import { medidaTipica, type MedidaTipica } from "./estimativa";
+import { alturaPadraoDe, medidaTipica, type MedidaTipica } from "./estimativa";
 
 export interface TamanhoPagina {
   largura: number;
@@ -48,11 +48,6 @@ export function calcularEscala(cotaMm: number, cotaPx: number): number | null {
 
 /** Regra de três: px × escala, arredondado para 10 mm. */
 export const medirComEscala = (px: number, mmPorPx: number) => Math.round((px * mmPorPx) / 10) * 10;
-
-/** Altura padrão da linha; sem ela (tabela antiga), o meio da faixa em múltiplo de 50. */
-export function alturaPadraoDe(m: MedidaTipica): number {
-  return m.alturaPadrao ?? Math.round((m.altura[0] + m.altura[1]) / 2 / 50) * 50;
-}
 
 /**
  * Medida estimada pela escala, com os dados que a IA localizou na planta.

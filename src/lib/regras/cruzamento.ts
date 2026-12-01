@@ -54,3 +54,22 @@ export function cruzar(itens: Esquadria[]): Esquadria[] {
     return motivo ? { ...e, medida: { ...e.medida, status: "conferir", base: motivo } } : e;
   });
 }
+
+/**
+ * Item sem medida herda a medida do mesmo código achada em outra página (ex.: J01 sem
+ * cota na planta e com 1,50 x 1,20 no quadro). Prefere a confirmada. Depois disso o
+ * `mesclarRepetidos` junta os dois.
+ */
+export function herdarMedida(itens: Esquadria[]): Esquadria[] {
+  const porCodigo = new Map<string, Esquadria["medida"]>();
+  for (const e of itens) {
+    if (!e.codigo.valor || !e.medida.valor) continue;
+    const chave = normalizar(e.codigo.valor);
+    const atual = porCodigo.get(chave);
+    if (!atual || (atual.status !== "confirmado" && e.medida.status === "confirmado")) porCodigo.set(chave, e.medida);
+  }
+  return itens.map((e) => {
+    const herdada = !e.medida.valor && e.codigo.valor ? porCodigo.get(normalizar(e.codigo.valor)) : undefined;
+    return herdada ? { ...e, medida: herdada } : e;
+  });
+}

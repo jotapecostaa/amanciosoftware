@@ -146,3 +146,49 @@ describe("regras de fábrica (catálogo Alcoa)", async () => {
     }
   });
 });
+
+describe("sugestão de nº de folhas para caber na Suprema", async () => {
+  const { REGRAS_SUPREMA } = await import("../../src/data/regrasSuprema");
+
+  it("janela 2 folhas larga demais: não atende e sugere 04 folhas, que cabe", () => {
+    // 3.000 mm passa do diagrama de 2 folhas (até ~2.380); no de 4 folhas simples, 3.000 × 1.200 cabe
+    const r = avaliarSuprema(esquadria({ medida: comMedida(3000, 1200) }), REGRAS_SUPREMA, 80);
+    expect(r.resultado).toBe("nao_atende");
+    expect(r.sugestao).toMatch(/04 folhas/);
+    expect(r.sugestao).toMatch(/sem reforço|perfis simples/);
+  });
+
+  it("2 folhas que só cabe com reforço: sugere 04 folhas com perfil simples", () => {
+    // 2.100 × 1.300: 2 folhas simples não (curva ~1.230), com SU-0049 sim; 4 folhas simples sim (~1.580)
+    const r = avaliarSuprema(esquadria({ medida: comMedida(2100, 1300) }), REGRAS_SUPREMA, 80);
+    expect(r).toMatchObject({ resultado: "atende", regraId: "janela-2f-su0049" });
+    expect(r.sugestao).toMatch(/04 folhas/);
+  });
+
+  it("cabe do jeito que está, com perfil simples: sem sugestão", () => {
+    expect(avaliarSuprema(esquadria({ medida: comMedida(1200, 1000) }), REGRAS_SUPREMA, 80).sugestao).toBeUndefined();
+  });
+});
+
+describe("modelos especiais: não força regra que não é do modelo", async () => {
+  const { REGRAS_SUPREMA } = await import("../../src/data/regrasSuprema");
+
+  it("janela de canto: o catálogo não tem diagrama → avaliar, dizendo o porquê", () => {
+    const e = esquadria({ modelo: campoOk("janela de canto de correr 4 folhas"), medida: comMedida(1300, 1200) });
+    const r = avaliarSuprema(e, REGRAS_SUPREMA, 80);
+    expect(r.resultado).toBe("avaliar");
+    expect(r.nota).toMatch(/canto/i);
+  });
+
+  it("maxim-ar com fixo inferior: limite é da folha, não do conjunto → avaliar", () => {
+    const e = esquadria({ tipo: campoOk("maxim_ar"), modelo: campoOk("maxim-ar 1 folha com fixo inferior"), medida: comMedida(600, 1200) });
+    const r = avaliarSuprema(e, REGRAS_SUPREMA, 80);
+    expect(r.resultado).toBe("avaliar");
+    expect(r.nota).toMatch(/folha/i);
+  });
+
+  it("maxim-ar simples acima de 900: não atende", () => {
+    const e = esquadria({ tipo: campoOk("maxim_ar"), modelo: campoOk("maxim-ar 1 folha"), medida: comMedida(600, 1000) });
+    expect(avaliarSuprema(e, REGRAS_SUPREMA, 80).resultado).toBe("nao_atende");
+  });
+});

@@ -10,8 +10,7 @@
 import { itemVazio } from "../../lib/dominio/itemVazio";
 import { CAMPOS_COM_SELO, type Campo, type Esquadria, type Medida } from "../../lib/dominio/tipos";
 import { mm } from "../../lib/formatos";
-import { alturaPadraoDe } from "../../lib/regras/escala";
-import { medidaTipica, type MedidaTipica } from "../../lib/regras/estimativa";
+import { alturaPadraoDe, medidaTipica, type MedidaTipica } from "../../lib/regras/estimativa";
 import type { ConfigSuprema } from "../../lib/regras/configSuprema";
 import { avaliarSuprema } from "../../lib/regras/suprema";
 

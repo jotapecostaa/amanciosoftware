@@ -24,3 +24,31 @@ describe("medidaTipica", () => {
     expect(medidaTipica("fachada", "Fachada norte", MEDIDAS_TIPICAS)).toBeNull();
   });
 });
+
+describe("garantirMedida (todo item sai com medida)", async () => {
+  const { garantirMedida } = await import("../../src/lib/regras/estimativa");
+  const { esquadria, campoOk } = await import("./fabrica");
+  const semMedida = { valor: null, status: "conferir" as const, base: "Sem cota" };
+
+  it("sem medida: usa a medida típica do tipo e ambiente, estimada, confiança baixa, com faixa e base", () => {
+    const e = garantirMedida(esquadria({ medida: semMedida }), MEDIDAS_TIPICAS);
+    expect(e.medida.valor).toEqual({ largura: 1350, altura: 1200, referencia: "vao" }); // quarto: 1.200–1.500, padrão 1.200
+    expect(e.medida).toMatchObject({ status: "estimado", confianca: "baixa" });
+    expect(e.medida.faixa).toEqual([
+      { largura: 1200, altura: 1000, referencia: "vao" },
+      { largura: 1500, altura: 1200, referencia: "vao" },
+    ]);
+    expect(e.medida.base).toMatch(/medida típica/i);
+  });
+
+  it("tipo sem linha na tabela: usa a de janela e avisa", () => {
+    const e = garantirMedida(esquadria({ tipo: campoOk("fachada"), medida: semMedida }), MEDIDAS_TIPICAS);
+    expect(e.medida.valor).not.toBeNull();
+    expect(e.medida.base).toMatch(/janela/i);
+  });
+
+  it("com medida: não mexe", () => {
+    const e = esquadria();
+    expect(garantirMedida(e, MEDIDAS_TIPICAS)).toBe(e);
+  });
+});

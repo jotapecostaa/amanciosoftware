@@ -12,7 +12,7 @@ const j01 = esquadria({ codigo: campoOk("J01"), quantidade: campoOk(2), observac
 describe("textoParaWVetro", () => {
   it("monta a linha com código, modelo, medida em mm crus, quantidade e especificações", () => {
     expect(textoParaWVetro(j01)).toBe(
-      "J01 · janela de correr 2 folhas · 1200 x 1000 mm (vão) · 2 un. · Quarto 1 · Vidro: incolor 4 mm · Acabamento: branco · Persiana: não",
+      "J01 · Janela de correr 02 folhas · 1200 x 1000 mm (vão) · 2 un. · Quarto 1 · Vidro: incolor 4 mm · Acabamento: branco · Persiana: não",
     );
   });
 
@@ -28,7 +28,7 @@ describe("gerarCsv", () => {
     const linhas = csv.slice(1).trim().split("\r\n");
     expect(linhas).toHaveLength(2);
     expect(linhas[0]).toBe("Código;Ambiente;Tipo;Modelo;Qtd;Largura (mm);Altura (mm);Medida de;Situação da medida;Vidro;Acabamento;Persiana;Suprema;Observações W.Vetro");
-    expect(linhas[1]).toBe('J01;Quarto 1;Janela;janela de correr 2 folhas;2;1200;1000;vão;confirmada;incolor 4 mm;branco;não;Avaliar;"Correr; 2 folhas ""Suprema"""');
+    expect(linhas[1]).toBe('J01;Quarto 1;Janela;Janela de correr 02 folhas;2;1200;1000;vão;confirmada;incolor 4 mm;branco;não;Avaliar;"Correr; 2 folhas ""Suprema"""');
   });
 
   it("nome do arquivo segue o da relação", () => {

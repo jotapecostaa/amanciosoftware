@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
 import { Selo } from "../../components/Selo";
 import { Miniatura } from "../../components/Miniatura";
 import { IlustracaoTipo } from "../../components/ilustracoes/IlustracaoTipo";
-import { CAMPOS_COM_SELO, ROTULO_TIPO, type Esquadria } from "../../lib/dominio/tipos";
+import { modeloWVetro } from "../../lib/dominio/modeloWVetro";
+import { CAMPOS_COM_SELO, type Esquadria } from "../../lib/dominio/tipos";
 import { formatarMedida, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../../lib/formatos";
 
 
@@ -49,7 +50,7 @@ function LinhaItem({ e, selecionado, aberto, aoClicar, editor }: { e: Esquadria;
             <span className="font-normal text-suave"> · {e.ambiente.valor ?? "ambiente a conferir"}</span>
           </span>
           <span className="block truncate text-sm text-suave">
-            {e.modelo.valor ?? (e.tipo.valor ? ROTULO_TIPO[e.tipo.valor] : "Tipo a conferir")}
+            {modeloWVetro(e)}
             {e.quantidade.valor ? ` · ${e.quantidade.valor} un.` : ""}
           </span>
         </span>

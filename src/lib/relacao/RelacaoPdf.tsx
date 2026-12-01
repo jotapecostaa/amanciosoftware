@@ -4,16 +4,19 @@
  *
  * - Topo em toda página: logo OFICIAL da Amancio (imagem original, com "desde 1990"),
  *   título, cliente e nº do orçamento.
- * - Página 1: resumo (itens, unidades, para conferir, por tipo).
  * - Tabela agrupada por tipo, ordenada por código, só com itens da relação.
+ * - Modelo no formato do W.Vetro ("Janela de correr 02 folhas com fixo inferior").
+ * - Toda linha tem medida (estimada quando o projeto não dá: marcada e com a faixa).
  * - Selo escrito ao lado do dado ("estimado · baixa", "conferir"): não depende de cor.
- * - Rodapé em toda página: aviso de conferência e número da página.
+ * - Suprema como ícone: verde ✓ atende, amarelo ? avaliar, vermelho ✕ não atende
+ *   (formas diferentes: dá para ler impresso em preto e branco; legenda no rodapé).
+ * - Rodapé em toda página: aviso de conferência, legenda e número da página.
  */
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { precisaConferir } from "../dominio/consistencia";
+import { Circle, Document, Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { modeloWVetro } from "../dominio/modeloWVetro";
 import { agruparPorTipo } from "../dominio/ordem";
-import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
-import { formatarData, formatarMedida, mm, rotuloOrcamento, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
+import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto, type ResultadoSuprema } from "../dominio/tipos";
+import { formatarData, formatarMedida, mm, rotuloOrcamento, ROTULO_REFERENCIA } from "../formatos";
 import { FAMILIA_PDF } from "./fontes";
 
 export const AVISO_RODAPE = "Medidas estimadas precisam ser conferidas antes do orçamento final e da fabricação.";
@@ -23,20 +26,34 @@ const COR = {
   texto: "#0c1a26",
   suave: "#52616a",
   linha: "#d5dde0",
-  faixa: "#ecf1f1",
   marinho: "#001c51",
   verde: "#18bc9c",
   estimado: "#8a5a00",
   conferir: "#b42318",
 };
 
+/** Ícone da Suprema: cor + forma (✓ ? ✕). */
+const SUPREMA: Record<ResultadoSuprema, { fundo: string; traco: string; caminho: string; ponto?: boolean }> = {
+  atende: { fundo: "#16a34a", traco: "#ffffff", caminho: "M4.6 8.3l2.3 2.3 4.6-4.9" },
+  avaliar: { fundo: "#f5b301", traco: "#3d2a00", caminho: "M6.1 6.3a1.95 1.95 0 1 1 2.75 1.8c-.55.28-.85.7-.85 1.3v.35", ponto: true },
+  nao_atende: { fundo: "#dc2626", traco: "#ffffff", caminho: "M5.5 5.5l5 5M10.5 5.5l-5 5" },
+};
+
+function IconeSuprema({ r, tamanho = 13 }: { r: ResultadoSuprema; tamanho?: number }) {
+  const i = SUPREMA[r];
+  return (
+    <Svg width={tamanho} height={tamanho} viewBox="0 0 16 16">
+      <Circle cx="8" cy="8" r="8" fill={i.fundo} />
+      <Path d={i.caminho} stroke={i.traco} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {i.ponto && <Circle cx="8" cy="11.9" r="0.95" fill={i.traco} />}
+    </Svg>
+  );
+}
+
 const s = StyleSheet.create({
   pagina: { paddingTop: 74, paddingBottom: 44, paddingHorizontal: 28, fontFamily: FAMILIA_PDF, fontSize: 7.5, color: COR.texto },
   topo: { position: "absolute", top: 22, left: 28, right: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: COR.marinho, paddingBottom: 8 },
   rodape: { position: "absolute", bottom: 18, left: 28, right: 28, flexDirection: "row", justifyContent: "space-between", fontSize: 7, color: COR.suave },
-  resumo: { flexDirection: "row", gap: 18, marginBottom: 10, padding: 10, backgroundColor: COR.faixa, borderRadius: 4 },
-  numero: { fontSize: 14, fontWeight: 600 },
-  rotuloResumo: { fontSize: 7, color: COR.suave },
   grupo: { fontSize: 10, fontWeight: 600, color: COR.marinho, marginTop: 10, marginBottom: 4 },
   cabecalho: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: COR.marinho, paddingBottom: 3, fontWeight: 600, fontSize: 6.5, color: COR.suave },
   linha: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: COR.linha, paddingVertical: 4, minHeight: 50, alignItems: "flex-start" },
@@ -44,7 +61,7 @@ const s = StyleSheet.create({
 });
 
 /** Larguras das colunas (somam a largura útil de 786 pt). */
-const COL = { img: 58, cod: 38, amb: 64, tipo: 98, qtd: 24, med: 92, vidro: 76, acab: 56, pers: 44, sup: 52, obs: 184 };
+const COL = { img: 66, cod: 40, amb: 92, modelo: 196, qtd: 28, med: 150, vidro: 120, pers: 50, sup: 44 };
 
 function Marca({ c }: { c: Campo<unknown> }) {
   if (c.status === "confirmado") return null;
@@ -61,15 +78,17 @@ function Celula({ largura, c, valor }: { largura: number; c?: Campo<unknown>; va
   );
 }
 
-function textoMedida(c: Campo<Medida>): string {
-  if (c.faixa) {
-    const [a, b] = c.faixa;
-    return `${mm(a.largura)}–${mm(b.largura)} × ${mm(a.altura)}–${mm(b.altura)} mm`;
-  }
-  return c.valor ? formatarMedida(c.valor) : "—";
+/** Faixa da estimativa de confiança baixa: "faixa 1.200–1.500 × 1.000–1.200 mm". */
+function textoFaixa(c: Campo<Medida>): string | null {
+  if (!c.faixa) return null;
+  const [a, b] = c.faixa;
+  return `faixa ${mm(a.largura)}–${mm(b.largura)} × ${mm(a.altura)}–${mm(b.altura)} mm`;
 }
 
 const ROTULO_PERSIANA = { sim: "Sim", nao: "Não" } as const;
+
+/** "Sugestão: fazer com 04 folhas — cabe na Suprema com perfis simples, sem reforço" (sem a fonte). */
+const sugestaoCurta = (t: string) => t.replace(/\s*\(.*$/, "");
 
 function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
   return (
@@ -83,20 +102,22 @@ function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
         <Marca c={e.codigo} />
       </View>
       <Celula largura={COL.amb} c={e.ambiente} valor={e.ambiente.valor ?? "—"} />
-      <Celula largura={COL.tipo} c={e.modelo} valor={e.modelo.valor ?? (e.tipo.valor ? ROTULO_TIPO[e.tipo.valor] : "—")} />
+      <View style={{ width: COL.modelo, paddingRight: 6 }}>
+        <Text style={{ fontWeight: 600, fontSize: 8 }}>{modeloWVetro(e)}</Text>
+        <Marca c={e.modelo} />
+        {e.suprema.sugestao && <Text style={{ fontSize: 6, color: COR.estimado, marginTop: 2 }}>{sugestaoCurta(e.suprema.sugestao)}</Text>}
+      </View>
       <Celula largura={COL.qtd} c={e.quantidade} valor={e.quantidade.valor ? String(e.quantidade.valor) : "—"} />
       <View style={{ width: COL.med, paddingRight: 5 }}>
-        <Text style={{ fontWeight: 600 }}>{textoMedida(e.medida)}</Text>
+        <Text style={{ fontWeight: 600, fontSize: 8 }}>{e.medida.valor ? formatarMedida(e.medida.valor) : "—"}</Text>
         {e.medida.valor && <Text style={{ fontSize: 6, color: COR.suave }}>{ROTULO_REFERENCIA[e.medida.valor.referencia]}</Text>}
+        {e.medida.faixa && <Text style={{ fontSize: 6, color: COR.suave }}>{textoFaixa(e.medida)}</Text>}
         <Marca c={e.medida} />
       </View>
       <Celula largura={COL.vidro} c={e.vidro} valor={e.vidro.valor ?? "—"} />
-      <Celula largura={COL.acab} c={e.acabamento} valor={e.acabamento.valor ?? "—"} />
       <Celula largura={COL.pers} c={e.persiana} valor={e.persiana.valor ? ROTULO_PERSIANA[e.persiana.valor] : "Não inf."} />
-      <Celula largura={COL.sup} valor={ROTULO_SUPREMA[e.suprema.resultado]} />
-      <View style={{ width: COL.obs }}>
-        <Text>{e.observacoesWVetro || " "}</Text>
-        {e.suprema.resultado !== "atende" && <Text style={{ fontSize: 6, color: COR.suave, marginTop: 2 }}>Suprema: {e.suprema.nota}</Text>}
+      <View style={{ width: COL.sup, alignItems: "center", paddingTop: 1 }}>
+        <IconeSuprema r={e.suprema.resultado} />
       </View>
     </View>
   );
@@ -104,13 +125,13 @@ function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
 
 function Cabecalho() {
   const titulos: [keyof typeof COL, string][] = [
-    ["img", "IMAGEM"], ["cod", "CÓD."], ["amb", "AMBIENTE"], ["tipo", "TIPO / MODELO"], ["qtd", "QTD"], ["med", "MEDIDA"],
-    ["vidro", "VIDRO"], ["acab", "ACABAMENTO"], ["pers", "PERSIANA"], ["sup", "SUPREMA"], ["obs", "OBSERVAÇÕES PARA O W.VETRO"],
+    ["img", "IMAGEM"], ["cod", "CÓD."], ["amb", "AMBIENTE"], ["modelo", "MODELO (W.VETRO)"], ["qtd", "QTD"], ["med", "MEDIDA (L × A)"],
+    ["vidro", "VIDRO"], ["pers", "PERSIANA"], ["sup", "SUPREMA"],
   ];
   return (
     <View style={s.cabecalho} fixed={false}>
       {titulos.map(([k, t]) => (
-        <Text key={k} style={{ width: COL[k] }}>
+        <Text key={k} style={{ width: COL[k], textAlign: k === "sup" ? "center" : "left" }}>
           {t}
         </Text>
       ))}
@@ -129,10 +150,7 @@ interface RelacaoPdfProps {
 }
 
 export function RelacaoPdf({ projeto, itens, imagens, geradoEm, logo }: RelacaoPdfProps) {
-  const naRelacao = itens.filter((e) => e.incluido);
   const grupos = agruparPorTipo(itens);
-  const unidades = naRelacao.reduce((soma, e) => soma + (e.quantidade.valor ?? 0), 0);
-  const conferir = naRelacao.filter(precisaConferir).length;
 
   return (
     <Document title={`Relação de esquadrias — ${projeto.cliente} — ${rotuloOrcamento(projeto.numeroOrcamento)}`} author="Amancio Esquadrias" creator="Amancio Scan" language="pt-BR">
@@ -144,24 +162,6 @@ export function RelacaoPdf({ projeto, itens, imagens, geradoEm, logo }: RelacaoP
             <Text style={{ color: COR.suave, marginTop: 2 }}>
               Cliente {projeto.cliente} · {rotuloOrcamento(projeto.numeroOrcamento)} · {formatarData(geradoEm.toISOString())}
             </Text>
-          </View>
-        </View>
-
-        <View style={s.resumo}>
-          <View>
-            <Text style={s.numero}>{naRelacao.length}</Text>
-            <Text style={s.rotuloResumo}>itens na relação</Text>
-          </View>
-          <View>
-            <Text style={s.numero}>{unidades}</Text>
-            <Text style={s.rotuloResumo}>unidades</Text>
-          </View>
-          <View>
-            <Text style={[s.numero, conferir ? { color: COR.estimado } : {}]}>{conferir}</Text>
-            <Text style={s.rotuloResumo}>com dado estimado ou a conferir</Text>
-          </View>
-          <View style={{ flex: 1, justifyContent: "center" }}>
-            <Text style={{ color: COR.suave }}>{grupos.map((g) => `${ROTULO_TIPO[g.tipo]}: ${g.itens.length}`).join("   ·   ")}</Text>
           </View>
         </View>
 
@@ -179,6 +179,15 @@ export function RelacaoPdf({ projeto, itens, imagens, geradoEm, logo }: RelacaoP
 
         <View style={s.rodape} fixed>
           <Text>{AVISO_RODAPE}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <Text>Suprema:</Text>
+            <IconeSuprema r="atende" tamanho={8} />
+            <Text>atende</Text>
+            <IconeSuprema r="avaliar" tamanho={8} />
+            <Text>avaliar</Text>
+            <IconeSuprema r="nao_atende" tamanho={8} />
+            <Text>não atende</Text>
+          </View>
           <Text render={({ pageNumber, totalPages }) => `Amancio Scan · página ${pageNumber} de ${totalPages}`} />
         </View>
       </Page>

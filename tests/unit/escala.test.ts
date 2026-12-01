@@ -4,8 +4,8 @@
  * por regra de três. A altura vem da altura padrão do tipo.
  */
 import { describe, expect, it } from "vitest";
-import { alturaPadraoDe, calcularEscala, comprimentoCaixaPx, distanciaPx, medirComEscala, medidaPelaEscala } from "../../src/lib/regras/escala";
-import type { MedidaTipica } from "../../src/lib/regras/estimativa";
+import { calcularEscala, comprimentoCaixaPx, distanciaPx, medirComEscala, medidaPelaEscala } from "../../src/lib/regras/escala";
+import { alturaPadraoDe, type MedidaTipica } from "../../src/lib/regras/estimativa";
 
 // Página de 2000 × 1000 px (paisagem). Pontos e caixas em escala 0–1000.
 const pagina = { largura: 2000, altura: 1000 };

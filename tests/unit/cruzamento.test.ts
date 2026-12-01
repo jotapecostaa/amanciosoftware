@@ -51,3 +51,21 @@ describe("mesclarRepetidos", () => {
     expect(mesclarRepetidos([semCodigo(), semCodigo()])).toHaveLength(2);
   });
 });
+
+describe("herdarMedida", async () => {
+  const { herdarMedida } = await import("../../src/lib/regras/cruzamento");
+  const { comMedida, esquadria } = await import("./fabrica");
+
+  it("item sem medida herda a medida do mesmo código achada em outra página", () => {
+    const comCota = esquadria({ medida: comMedida(1500, 1200) });
+    const semCota = esquadria({ medida: { valor: null, status: "conferir", base: "sem cota na planta" } });
+    const [, herdado] = herdarMedida([comCota, semCota]);
+    expect(herdado?.medida).toEqual(comCota.medida);
+  });
+
+  it("código diferente ou sem código: não herda", () => {
+    const comCota = esquadria({ medida: comMedida(1500, 1200) });
+    const outro = esquadria({ codigo: { valor: "J99", status: "confirmado", manual: true }, medida: { valor: null, status: "conferir", base: "x" } });
+    expect(herdarMedida([comCota, outro])[1]?.medida.valor).toBeNull();
+  });
+});
