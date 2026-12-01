@@ -65,7 +65,10 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
     setAviso({ tipo: "ok", texto: "Chave salva neste computador. Clique em Testar para conferir." });
   }
 
-  /** Testa; se outro modelo grátis funcionar, já troca e salva. */
+  /**
+   * Testa e salva. Modelo só lotado agora: mantém a escolha (a análise insiste nele e
+   * usa uma reserva Flash quando preciso). Modelo sem cota ou inexistente: troca e salva.
+   */
   async function testar() {
     setTestando(true);
     const r = await testarChaveGemini(chave.trim(), modelo);
@@ -74,14 +77,18 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
       setAviso({ tipo: "erro", texto: r.erro.texto, detalhe: r.erro.detalhe });
       return;
     }
+    const soLotado = r.trocou && r.motivoTroca === "sobrecarregado";
+    const escolhido = soLotado ? modelo : r.modelo;
     await gravarAjuste(AJUSTE_CHAVE, chave.trim());
-    await gravarAjuste(AJUSTE_MODELO, r.modelo);
-    setModelo(r.modelo);
+    await gravarAjuste(AJUSTE_MODELO, escolhido);
+    setModelo(escolhido);
     setAviso({
       tipo: "ok",
-      texto: r.trocou
-        ? `Conectado. O modelo escolhido não está liberado na sua chave; troquei para ${r.modelo}, que funcionou. Já está salvo.`
-        : `Conectado com ${r.modelo}. Chave salva.`,
+      texto: !r.trocou
+        ? `Conectado com ${r.modelo}. Chave salva.`
+        : soLotado
+          ? `Conectado. O ${modelo} está lotado neste momento e o ${r.modelo} respondeu. A análise sempre tenta o ${modelo} primeiro e só usa outro Flash quando ele estiver cheio.`
+          : `Conectado. O modelo escolhido não está liberado na sua chave; troquei para ${r.modelo}, que funcionou. Já está salvo.`,
     });
   }
 
@@ -115,7 +122,7 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
             </option>
           ))}
         </select>
-        <span className="text-xs font-normal text-suave">Todos grátis e rápidos. O 3.8 Flash lê melhor as plantas; o Flash-Lite é mais rápido, mas erra mais. O teste troca sozinho para um que funcione na sua chave.</span>
+        <span className="text-xs font-normal text-suave">Todos grátis. O 3.8 Flash lê melhor as plantas. Se ele estiver lotado, a análise espera um pouco e, se precisar, usa outro Flash; nunca o Flash-Lite, que erra mais.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <Botao Icone={PlugZap} onClick={testar} carregando={testando} disabled={!chave.trim()}>

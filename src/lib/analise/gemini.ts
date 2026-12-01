@@ -23,7 +23,14 @@ export interface ConfigGemini {
   modelo: string;
   /** Intervalo entre consultas enquanto o Gemini processa o PDF enviado. */
   esperaArquivoMs?: number;
+  /** Avisado quando o modelo escolhido falha (cheio, sem cota) e outro grátis assume. */
+  aoTrocarModelo?: (modelo: string) => void;
+  /** Esperas antes de tentar de novo o MESMO modelo lotado (503). Padrão: 5 s e 15 s. */
+  esperasLotadoMs?: number[];
 }
+
+/** O 503 "high demand" costuma passar em segundos: insiste no modelo bom antes de trocar. */
+const ESPERAS_LOTADO_MS = [5_000, 15_000];
 
 /**
  * Modelos Flash do plano grátis (tabela "Free Tier" de ai.google.dev/gemini-api/docs/pricing,
@@ -31,10 +38,10 @@ export interface ConfigGemini {
  * o Flash-Lite é o mais rápido e com mais cota, mas erra mais em desenho técnico.
  */
 export const MODELOS_GRATIS = [
-  { id: "gemini-3.8-flash", rotulo: "Gemini 3.8 Flash (recomendado)" },
-  { id: "gemini-3.6-flash", rotulo: "Gemini 3.6 Flash" },
-  { id: "gemini-3.5-flash-lite", rotulo: "Gemini 3.5 Flash-Lite (mais rápido)" },
-  { id: "gemini-2.5-flash", rotulo: "Gemini 2.5 Flash (reserva)" },
+  { id: "gemini-3.8-flash", rotulo: "Gemini 3.8 Flash (recomendado)", reserva: true },
+  { id: "gemini-3.6-flash", rotulo: "Gemini 3.6 Flash", reserva: true },
+  { id: "gemini-3.5-flash-lite", rotulo: "Gemini 3.5 Flash-Lite (mais rápido)", reserva: false },
+  { id: "gemini-2.5-flash", rotulo: "Gemini 2.5 Flash (reserva)", reserva: true },
 ] as const;
 
 /** Modelo usado quando a pessoa não escolheu outro em Ajustes. */
@@ -50,10 +57,21 @@ const lerJson = (texto: string | undefined): unknown => {
   }
 };
 
-export type ResultadoTeste = { ok: true; modelo: string; trocou: boolean } | { ok: false; erro: ErroGemini };
+export type ResultadoTeste =
+  | { ok: true; modelo: string; trocou: boolean; motivoTroca?: ErroGemini["motivo"] }
+  | { ok: false; erro: ErroGemini };
 
-/** Erros em que vale tentar o próximo modelo da lista (o problema é o modelo, não a chave). */
-const TROCAR_MODELO = new Set<ErroGemini["motivo"]>(["modelo_inexistente", "modelo_sem_cota", "limite_dia"]);
+/**
+ * Erros em que vale tentar o próximo modelo da lista: o problema é o modelo
+ * (lotado, sem cota no grátis, inexistente, cota do dia acabou), não a chave.
+ */
+const TROCAR_MODELO = new Set<ErroGemini["motivo"]>(["sobrecarregado", "modelo_inexistente", "modelo_sem_cota", "limite_dia"]);
+
+/**
+ * O modelo escolhido primeiro, depois as reservas do mesmo nível (Flash), na ordem de
+ * preferência. O Flash-Lite nunca entra como reserva: erra mais em desenho técnico.
+ */
+const cadeiaDeModelos = (modelo: string) => [modelo, ...MODELOS_GRATIS.filter((m) => m.reserva && m.id !== modelo).map((m) => m.id)];
 
 /**
  * Confere chave e modelo com uma geração mínima (1 consulta da cota): só listar o
@@ -62,12 +80,11 @@ const TROCAR_MODELO = new Set<ErroGemini["motivo"]>(["modelo_inexistente", "mode
  */
 export async function testarChaveGemini(chave: string, modelo: string): Promise<ResultadoTeste> {
   const ai = new GoogleGenAI({ apiKey: chave });
-  const candidatos = [modelo, ...MODELOS_GRATIS.map((m) => m.id).filter((m) => m !== modelo)];
   let primeiroErro: ErroGemini | undefined;
-  for (const m of candidatos) {
+  for (const m of cadeiaDeModelos(modelo)) {
     try {
       await ai.models.generateContent({ model: m, contents: "Responda apenas: ok", config: { maxOutputTokens: 16 } });
-      return { ok: true, modelo: m, trocou: m !== modelo };
+      return m === modelo ? { ok: true, modelo: m, trocou: false } : { ok: true, modelo: m, trocou: true, motivoTroca: primeiroErro?.motivo };
     } catch (e) {
       const erro = explicarErroGemini(e, m);
       primeiroErro ??= erro;
@@ -118,18 +135,52 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     );
   }
 
-  /** Uma chamada com resposta em formato fixo. Devolve o JSON (ou null se não for JSON). */
+  const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
+  /** Modelos que não servem nesta análise (sem cota, inexistente, cota do dia no fim). */
+  const descartados = new Set<string>();
+  /** Último erro de modelo descartado (devolvido se não sobrar nenhum modelo). */
+  let erroPermanente: unknown;
+
+  /**
+   * Uma chamada com resposta em formato fixo. Devolve o JSON (ou null se não for JSON).
+   * Qualidade primeiro:
+   *  - lotado (503): espera e tenta de novo o mesmo modelo; persistindo, usa a próxima
+   *    reserva Flash só nesta chamada (a seguinte volta ao melhor modelo);
+   *  - sem cota / inexistente / cota do dia: descarta o modelo nesta análise.
+   * Todos falharam: sobe o último erro (a fila em fila.ts espera e tenta de novo).
+   */
   async function pedir(partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal): Promise<unknown> {
-    const resposta = await ai.models.generateContent({
-      model: config.modelo,
-      contents: createUserContent([...partes, texto]),
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: paraJsonSchema(schema),
-        abortSignal: sinal,
-      },
-    });
-    return lerJson(resposta.text);
+    let ultimoErro: unknown = erroPermanente;
+    const cadeia = cadeiaDeModelos(config.modelo).filter((m) => !descartados.has(m));
+    for (const [i, modelo] of cadeia.entries()) {
+      const tentativas = i === 0 ? esperas.length + 1 : 2;
+      for (let t = 0; t < tentativas; t++) {
+        try {
+          const resposta = await ai.models.generateContent({
+            model: modelo,
+            contents: createUserContent([...partes, texto]),
+            config: {
+              responseMimeType: "application/json",
+              responseJsonSchema: paraJsonSchema(schema),
+              abortSignal: sinal,
+            },
+          });
+          if (modelo !== config.modelo) config.aoTrocarModelo?.(modelo);
+          return lerJson(resposta.text);
+        } catch (erro) {
+          const { motivo } = explicarErroGemini(erro);
+          if (!TROCAR_MODELO.has(motivo)) throw erro;
+          ultimoErro = erro;
+          if (motivo !== "sobrecarregado") {
+            descartados.add(modelo);
+            erroPermanente = erro;
+            break;
+          }
+          if (t < tentativas - 1) await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
+        }
+      }
+    }
+    throw ultimoErro;
   }
 
   return {

@@ -77,6 +77,51 @@ describe("criarAnalisadorGemini", () => {
     expect(await ia.localizar(entrada.paginas[0]!, ["J01"])).toEqual({ caixas: [{ codigo: "J01", caixa: [1, 2, 3, 4] }] });
   });
 
+  const cheio = () => Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}'), { status: 503 });
+  const semEspera = { esperasLotadoMs: [0, 0] };
+
+  it("503 passageiro: espera e tenta de novo o MESMO modelo (qualidade primeiro)", async () => {
+    generateContent.mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    expect(await ia.extrair(entrada, bloco)).toEqual({ itens: [] });
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash"]);
+  });
+
+  it("lotado depois das esperas: usa outro Flash e na próxima consulta volta ao melhor", async () => {
+    generateContent.mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
+    const trocas: string[] = [];
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera, aoTrocarModelo: (m) => trocas.push(m) });
+    await ia.extrair(entrada, bloco);
+    await ia.extrair(entrada, bloco);
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.8-flash"]);
+    expect(trocas).toEqual(["gemini-3.6-flash"]);
+  });
+
+  it("nunca cai para o Flash-Lite (menos preciso); todos cheios: sobe o 503 para a fila", async () => {
+    generateContent.mockRejectedValue(cheio());
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 503 });
+    const modelos = generateContent.mock.calls.map((c) => c[0].model);
+    expect(modelos).not.toContain("gemini-3.5-flash-lite");
+    expect(new Set(modelos)).toEqual(new Set(["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]));
+  });
+
+  it("modelo sem cota no grátis: sai da lista nesta análise (não insiste a cada consulta)", async () => {
+    const semCota = Object.assign(new Error("Quota exceeded, limit: 0"), { status: 429 });
+    generateContent.mockRejectedValueOnce(semCota).mockResolvedValue({ text: '{"itens":[]}' });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    await ia.extrair(entrada, bloco);
+    await ia.extrair(entrada, bloco);
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.6-flash"]);
+  });
+
+  it("chave inválida não troca de modelo", async () => {
+    generateContent.mockRejectedValue(Object.assign(new Error("API key not valid"), { status: 400 }));
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash" });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 400 });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it("resposta que não é JSON volta como null (o executar trata como inválida)", async () => {
     generateContent.mockResolvedValue({ text: "desculpe, não consegui" });
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "m" });
@@ -110,7 +155,13 @@ describe("testarChaveGemini", () => {
       .mockRejectedValueOnce(erro(429, "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-3.8-flash"))
       .mockResolvedValueOnce({ text: "ok" });
     const r = await testarChaveGemini("k", "gemini-flash-latest");
-    expect(r).toEqual({ ok: true, modelo: "gemini-3.6-flash", trocou: true });
+    expect(r).toEqual({ ok: true, modelo: "gemini-3.6-flash", trocou: true, motivoTroca: "modelo_inexistente" });
+  });
+
+  it("modelo escolhido cheio no teste: diz que outro funcionou, mas mantém a escolha", async () => {
+    generateContent.mockRejectedValueOnce(erro(503, "This model is currently experiencing high demand.")).mockResolvedValueOnce({ text: "ok" });
+    const r = await testarChaveGemini("k", "gemini-3.8-flash");
+    expect(r).toEqual({ ok: true, modelo: "gemini-3.6-flash", trocou: true, motivoTroca: "sobrecarregado" });
   });
 
   it("nenhum modelo funciona: devolve o erro do modelo escolhido", async () => {
@@ -118,5 +169,14 @@ describe("testarChaveGemini", () => {
     const r = await testarChaveGemini("k", "modelo-errado");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro.texto).toMatch(/"modelo-errado"/);
+  });
+});
+
+describe("sem nenhum modelo sobrando", () => {
+  it("todos sem cota: na consulta seguinte devolve o erro de cota (não um erro vazio)", async () => {
+    generateContent.mockRejectedValue(Object.assign(new Error("Quota exceeded, limit: 0"), { status: 429 }));
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", esperasLotadoMs: [0, 0] });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 429 });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 429 });
   });
 });

@@ -21,9 +21,10 @@ export async function lerModelo(): Promise<string> {
 
 export const modoDemonstracao = (busca: string) => new URLSearchParams(busca).get("simulado") === "1";
 
-export async function obterAnalisador(busca: string): Promise<Analisador | null> {
+/** `aoTrocarModelo`: avisado quando um modelo reserva lê parte do projeto (o escolhido estava lotado). */
+export async function obterAnalisador(busca: string, aoTrocarModelo?: (modelo: string) => void): Promise<Analisador | null> {
   if (modoDemonstracao(busca)) return criarAnalisadorDemonstracao();
   const chave = (await lerAjuste<string>(AJUSTE_CHAVE, "")).trim();
   if (!chave) return null;
-  return criarAnalisadorGemini({ chave, modelo: await lerModelo() });
+  return criarAnalisadorGemini({ chave, modelo: await lerModelo(), aoTrocarModelo });
 }

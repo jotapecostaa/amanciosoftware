@@ -14,6 +14,7 @@ export type MotivoErroGemini =
   | "modelo_sem_cota"
   | "limite_dia"
   | "limite_minuto"
+  | "sobrecarregado"
   | "sem_conexao"
   | "outro";
 
@@ -65,6 +66,13 @@ export function explicarErroGemini(erro: unknown, modelo?: string): ErroGemini {
   }
   if (status === 429) {
     return { motivo: "limite_minuto", texto: "Muitas consultas em pouco tempo. Espere um minuto e tente de novo.", detalhe };
+  }
+  if (status >= 500 || /high demand|overloaded|UNAVAILABLE/i.test(bruta)) {
+    return {
+      motivo: "sobrecarregado",
+      texto: "Os servidores grátis do Google estão lotados agora (todos os modelos tentados). Tente de novo em 1 ou 2 minutos; o progresso fica salvo.",
+      detalhe,
+    };
   }
   if (status === 401 || status === 403) {
     return {

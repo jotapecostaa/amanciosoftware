@@ -31,11 +31,11 @@ const ETAPAS: { id: EtapaAnalise; rotulo: string; Icone: LucideIcon }[] = [
 /** Uma execução por projeto, mesmo com o React montando a tela duas vezes (modo estrito). */
 const emAndamento = new Map<string, Promise<ResultadoExecucao | "sem_chave">>();
 
-function iniciar(projetoId: string, busca: string, aoProgresso: (p: Progresso) => void) {
+function iniciar(projetoId: string, busca: string, aoProgresso: (p: Progresso) => void, aoTrocarModelo: (modelo: string) => void) {
   let execucao = emAndamento.get(projetoId);
   if (!execucao) {
     execucao = (async () => {
-      const analisador = await obterAnalisador(busca);
+      const analisador = await obterAnalisador(busca, aoTrocarModelo);
       if (!analisador) return "sem_chave" as const;
       return executarAnalise(projetoId, analisador, aoProgresso);
     })().finally(() => emAndamento.delete(projetoId));
@@ -52,6 +52,8 @@ export function Analise() {
   const [progresso, setProgresso] = useState<Progresso>({ etapa: "mapa", concluido: 0, total: 1, mensagem: "Preparando" });
   const [rodada, setRodada] = useState(0);
   const [mensagemErro, setMensagemErro] = useState("");
+  /** Modelo reserva que leu parte do projeto (o escolhido estava lotado). */
+  const [reserva, setReserva] = useState<string | null>(null);
 
   /** Roda a análise de novo (continuar depois do limite ou tentar após erro). */
   function retomar() {
@@ -64,7 +66,12 @@ export function Analise() {
 
   useEffect(() => {
     let ativo = true;
-    iniciar(id, search, (p) => ativo && setProgresso(p))
+    iniciar(
+      id,
+      search,
+      (p) => ativo && setProgresso(p),
+      (m) => ativo && setReserva(m),
+    )
       .then((r) => {
         if (!ativo) return;
         if (r === "concluido") navegar(`/projeto/${id}/revisao${search}`, { replace: true });
@@ -152,6 +159,13 @@ export function Analise() {
             );
           })}
         </ol>
+
+        {reserva && (
+          <p className="flex items-start gap-2 rounded-xl bg-estimado-fundo px-3 py-2 text-sm text-estimado">
+            <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+            O modelo escolhido estava lotado; parte foi lida pelo {reserva} (mesmo nível). Confira na revisão como sempre.
+          </p>
+        )}
 
         <p className="border-t border-linha pt-4 text-sm">
           <span className="font-semibold tabular-nums">{plural(totalItens, "esquadria")}</span>{" "}
