@@ -10,7 +10,8 @@ import { banco } from "./banco";
 
 const ASSINATURA = "amancio-scan-backup";
 const VERSAO = 1;
-const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave"]);
+/** A chave (segurança) e o uso da cota (é deste computador) ficam fora. */
+const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave", "gemini.uso"]);
 
 interface BlobSerializado {
   __blob: string;

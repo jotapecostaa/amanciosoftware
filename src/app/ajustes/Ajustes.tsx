@@ -11,6 +11,7 @@ import { DialogoConfirmar } from "../../components/ui/Dialogo";
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { MODELOS_GRATIS, testarChaveGemini } from "../../lib/analise/gemini";
+import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
 import { exportarBackup, importarBackup } from "../../lib/db/backup";
 import { gravarAjuste, lerAjuste, listarProjetos } from "../../lib/db/repositorio";
@@ -20,6 +21,7 @@ import { AJUSTE_MEMORIAS, dataCurta, type Memoria } from "../../lib/memoria";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
 import { lerConfigSuprema } from "../../lib/regras/configSuprema";
 import { AJUSTE_CHAVE, AJUSTE_MODELO, lerModelo } from "../analise/obterAnalisador";
+import { CotaGemini } from "./CotaGemini";
 import { EditorMedidas } from "./EditorMedidas";
 import { EditorRegras } from "./EditorRegras";
 
@@ -73,7 +75,7 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
    */
   async function testar() {
     setTestando(true);
-    const r = await testarChaveGemini(chave.trim(), modelo);
+    const r = await testarChaveGemini(chave.trim(), modelo, registroUsoGemini);
     setTestando(false);
     if (!r.ok) {
       setAviso({ tipo: "erro", texto: r.erro.texto, detalhe: r.erro.detalhe });
@@ -143,6 +145,7 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
         </a>
       </div>
       <Mensagem aviso={aviso} />
+      <CotaGemini editavel />
       <p className="rounded-xl bg-superficie-2 px-4 py-3 text-sm text-suave">
         No plano grátis, o Google pode usar o conteúdo enviado para melhorar os produtos dele. A chave fica só neste navegador e não vai no backup.
       </p>

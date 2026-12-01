@@ -224,4 +224,14 @@ describe("criarPedidorGemini (usado pelo Deca)", () => {
     expect(pedido.config.systemInstruction).toBe("Você é o Deca");
     expect(pedido.config.responseMimeType).toBe("application/json");
   });
+
+  it("avisa cada consulta respondida (por modelo) e o erro de cota, para mostrar o uso do dia", async () => {
+    const cotaDia = Object.assign(new Error('{"error":{"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","quotaValue":"250"}]}]}}'), { status: 429 });
+    generateContent.mockRejectedValueOnce(cotaDia).mockResolvedValue({ text: "{}" });
+    const uso = { consulta: vi.fn(), erroDeCota: vi.fn() };
+    const pedir = criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash", uso });
+    await pedir({ contents: "oi", schema: z.object({}) });
+    expect(uso.erroDeCota).toHaveBeenCalledWith("gemini-3.8-flash", cotaDia.message);
+    expect(uso.consulta.mock.calls).toEqual([["gemini-3.6-flash"]]); // a reserva respondeu
+  });
 });

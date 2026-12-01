@@ -17,6 +17,7 @@ import { explicarErroGemini, type ErroGemini } from "./errosGemini";
 import type { Analisador, ArquivoEntrada, EntradaAnalise, PaginaEntrada } from "./analisador";
 import { instrucaoExtracao, instrucaoLocalizar, instrucaoMapa } from "./instrucoes";
 import { caixasSchema, extracaoSchema, mapaSchema, paraJsonSchema } from "./respostas";
+import type { RegistroUso } from "./usoGemini";
 
 export interface ConfigGemini {
   chave: string;
@@ -27,6 +28,13 @@ export interface ConfigGemini {
   aoTrocarModelo?: (modelo: string) => void;
   /** Esperas antes de tentar de novo o MESMO modelo lotado (503). Padrão: 5 s e 15 s. */
   esperasLotadoMs?: number[];
+  /** Avisado a cada consulta respondida e a cada erro de cota (uso do dia em Ajustes). */
+  uso?: RegistroUso;
+}
+
+/** Erro 429 (cota): o pedidor avisa o registro de uso com a mensagem do Google. */
+function avisarCota(uso: RegistroUso | undefined, modelo: string, erro: unknown) {
+  if ((erro as { status?: number })?.status === 429) uso?.erroDeCota(modelo, String((erro as Error)?.message ?? ""));
 }
 
 /** O 503 "high demand" costuma passar em segundos: insiste no modelo bom antes de trocar. */
@@ -123,14 +131,16 @@ function erroPrincipal(erros: unknown[]): unknown {
  * modelo não prova que o plano grátis libera gerar com ele. Se o problema for o
  * modelo, tenta os outros modelos grátis e diz qual funcionou.
  */
-export async function testarChaveGemini(chave: string, modelo: string): Promise<ResultadoTeste> {
+export async function testarChaveGemini(chave: string, modelo: string, uso?: RegistroUso): Promise<ResultadoTeste> {
   const ai = new GoogleGenAI({ apiKey: chave });
   let primeiroErro: ErroGemini | undefined;
   for (const m of await montarCadeia(ai, modelo)) {
     try {
       await ai.models.generateContent({ model: m, contents: "Responda apenas: ok", config: { maxOutputTokens: 16 } });
+      uso?.consulta(m);
       return m === modelo ? { ok: true, modelo: m, trocou: false } : { ok: true, modelo: m, trocou: true, motivoTroca: primeiroErro?.motivo };
     } catch (e) {
+      avisarCota(uso, m, e);
       const erro = explicarErroGemini(e, m);
       primeiroErro ??= erro;
       if (!TROCAR_MODELO.has(erro.motivo)) return { ok: false, erro };
@@ -157,7 +167,7 @@ export interface PedidoGemini {
  * Todos falharam: sobe o erro que importa (lotado, ou o do modelo escolhido).
  * Usado pela análise dos projetos e pelo Deca.
  */
-export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo" | "aoTrocarModelo" | "esperasLotadoMs">, ai = new GoogleGenAI({ apiKey: config.chave })) {
+export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo" | "aoTrocarModelo" | "esperasLotadoMs" | "uso">, ai = new GoogleGenAI({ apiKey: config.chave })) {
   const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
   /** Escolhido + reservas da chave (montada uma vez, na primeira consulta). */
   let cadeia: Promise<string[]> | undefined;
@@ -182,9 +192,11 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
               abortSignal: sinal,
             },
           });
+          config.uso?.consulta(modelo);
           if (modelo !== config.modelo) config.aoTrocarModelo?.(modelo);
           return lerJson(resposta.text);
         } catch (erro) {
+          avisarCota(config.uso, modelo, erro);
           const { motivo } = explicarErroGemini(erro);
           if (!TROCAR_MODELO.has(motivo)) throw erro;
           if (motivo !== "sobrecarregado") {

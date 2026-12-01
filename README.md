@@ -65,6 +65,10 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    entra também na leitura dos PDFs, como referência: o que o projeto mostra sempre vence.
    Usa a mesma chave grátis do Gemini (1 consulta por mensagem); conversa e memória ficam no
    computador e vão no backup (Ajustes → Memória do Deca).
+13. **Cota grátis de hoje**: quantas consultas ao Gemini foram feitas hoje, por modelo, e
+   quando renova (meia-noite do Pacífico, 04:00 ou 05:00 de Brasília). O Google não informa
+   quanto resta; o limite do dia aparece quando o próprio Google avisa, ou você digita o
+   número que vê no AI Studio. Contado neste computador. Em Ajustes, na Análise e no Início.
 
 ## Como funciona
 
@@ -188,7 +192,7 @@ src/
 │   ├── analise/            Progresso por etapa, limite diário, escolha da IA
 │   ├── revisao/            Visor da página, lista, editor, filtros, edição (funções puras)
 │   ├── relacao/            Prévia do PDF, baixar e imprimir
-│   ├── ajustes/            Gemini, regras Suprema, medidas típicas, memória, categorias, backup
+│   ├── ajustes/            Gemini e cota de hoje, regras Suprema, medidas típicas, memória, categorias, backup
 │   ├── deca/               Assistente: painel, mascote, instrução, ações (com desfazer), conversa
 │   ├── Layout.tsx          Topo com logo, navegação e o Deca; rodapé de uma linha
 │   └── rotas.tsx           Mapa de rotas
@@ -197,7 +201,7 @@ src/
 ├── data/                   Tabelas de fábrica: regras Suprema, medidas típicas, categorias
 ├── lib/
 │   ├── dominio/            Tipos, esquemas da IA, regras dos selos, ordem, item vazio
-│   ├── analise/            Contrato da IA, Gemini, instruções, fila, execução, simulado
+│   ├── analise/            Contrato da IA, Gemini, instruções, fila, execução, uso da cota, simulado
 │   ├── regras/             Unidades (texto → mm), escala (régua), estimativa, Suprema, cruzamento
 │   ├── pdf/                Páginas do PDF em imagem, recortes, fotos
 │   ├── relacao/            Layout e geração do PDF, imagens, impressão

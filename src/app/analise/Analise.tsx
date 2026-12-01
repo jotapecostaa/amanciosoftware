@@ -17,6 +17,7 @@ import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { plural } from "../../lib/formatos";
 import { explicarErroGemini } from "../../lib/analise/errosGemini";
+import { CotaGemini } from "../ajustes/CotaGemini";
 import { obterAnalisador } from "./obterAnalisador";
 
 type Estado = "rodando" | "sem_chave" | "limite" | "erro";
@@ -166,6 +167,8 @@ export function Analise() {
             O modelo escolhido estava lotado; parte foi lida pelo {reserva} (mesmo nível). Confira na revisão como sempre.
           </p>
         )}
+
+        <CotaGemini />
 
         <p className="border-t border-linha pt-4 text-sm">
           <span className="font-semibold tabular-nums">{plural(totalItens, "esquadria")}</span>{" "}

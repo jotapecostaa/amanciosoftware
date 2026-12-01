@@ -5,6 +5,7 @@
  */
 import type { Content } from "@google/genai";
 import { criarPedidorGemini } from "../../lib/analise/gemini";
+import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { lerAjuste } from "../../lib/db/repositorio";
 import { AJUSTE_CHAVE, lerModelo, modoDemonstracao } from "../analise/obterAnalisador";
 import { respostaDecaSchema, type RespostaDeca } from "./resposta";
@@ -36,7 +37,7 @@ export function paraConteudos(historico: MensagemIa[]): Content[] {
 }
 
 export function criarConversadorGemini(config: { chave: string; modelo: string }): Conversador {
-  const pedir = criarPedidorGemini(config);
+  const pedir = criarPedidorGemini({ ...config, uso: registroUsoGemini });
   return {
     responder: (historico, sistema, sinal) => pedir({ contents: paraConteudos(historico), schema: respostaDecaSchema, sistema, sinal }),
   };

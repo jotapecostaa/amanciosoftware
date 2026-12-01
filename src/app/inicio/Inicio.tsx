@@ -10,6 +10,7 @@ import { Botao } from "../../components/ui/Botao";
 import { lerAjuste } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { AJUSTE_CHAVE } from "../analise/obterAnalisador";
+import { CotaResumo } from "../ajustes/CotaGemini";
 import { ListaProjetos } from "./ListaProjetos";
 
 const PASSOS: { Icone: LucideIcon; titulo: string; texto: string }[] = [
@@ -93,7 +94,10 @@ export function Inicio() {
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <AvisoChave />
-        <h2 className="mb-4 text-xl font-semibold">Projetos</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 className="text-xl font-semibold">Projetos</h2>
+          <CotaResumo />
+        </div>
         <ListaProjetos />
       </section>
     </>
