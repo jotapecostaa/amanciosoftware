@@ -1,0 +1,196 @@
+/**
+ * Tela de Análise: roda a leitura do projeto etapa por etapa e mostra o
+ * progresso. Estados: rodando, sem chave, limite diário (continuar depois),
+ * erro (tentar de novo) e concluído (abre a revisão sozinha).
+ *
+ * Momento visual: uma linha de "scan" varre as páginas enquanto a IA lê.
+ */
+import { Clock, Crop, FileSearch, KeyRound, ListChecks, RotateCw, ScanText, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router";
+import { Miniatura } from "../../components/Miniatura";
+import { Botao } from "../../components/ui/Botao";
+import { Vazio } from "../../components/ui/Vazio";
+import type { EtapaAnalise, Progresso } from "../../lib/analise/analisador";
+import { executarAnalise, type ResultadoExecucao } from "../../lib/analise/executar";
+import * as repo from "../../lib/db/repositorio";
+import { useConsulta } from "../../lib/db/useConsulta";
+import { plural } from "../../lib/formatos";
+import { obterAnalisador } from "./obterAnalisador";
+
+type Estado = "rodando" | "sem_chave" | "limite" | "erro";
+
+const ETAPAS: { id: EtapaAnalise; rotulo: string; Icone: LucideIcon }[] = [
+  { id: "mapa", rotulo: "Mapa das páginas", Icone: FileSearch },
+  { id: "extracao", rotulo: "Esquadrias de alumínio", Icone: ScanText },
+  { id: "imagens", rotulo: "Desenhos recortados", Icone: Crop },
+  { id: "regras", rotulo: "Medidas e linha Suprema", Icone: ListChecks },
+];
+
+/** Uma execução por projeto, mesmo com o React montando a tela duas vezes (modo estrito). */
+const emAndamento = new Map<string, Promise<ResultadoExecucao | "sem_chave">>();
+
+function iniciar(projetoId: string, busca: string, aoProgresso: (p: Progresso) => void) {
+  let execucao = emAndamento.get(projetoId);
+  if (!execucao) {
+    execucao = (async () => {
+      const analisador = await obterAnalisador(busca);
+      if (!analisador) return "sem_chave" as const;
+      return executarAnalise(projetoId, analisador, aoProgresso);
+    })().finally(() => emAndamento.delete(projetoId));
+    emAndamento.set(projetoId, execucao);
+  }
+  return execucao;
+}
+
+export function Analise() {
+  const { id = "" } = useParams();
+  const { search } = useLocation();
+  const navegar = useNavigate();
+  const [estado, setEstado] = useState<Estado>("rodando");
+  const [progresso, setProgresso] = useState<Progresso>({ etapa: "mapa", concluido: 0, total: 1, mensagem: "Preparando" });
+  const [rodada, setRodada] = useState(0);
+  const [mensagemErro, setMensagemErro] = useState("");
+
+  /** Roda a análise de novo (continuar depois do limite ou tentar após erro). */
+  function retomar() {
+    setEstado("rodando");
+    setRodada((r) => r + 1);
+  }
+
+  const paginas = useConsulta(() => repo.listarPaginas(id), [id]);
+  const itens = useConsulta(() => repo.listarItens(id), [id]);
+
+  useEffect(() => {
+    let ativo = true;
+    iniciar(id, search, (p) => ativo && setProgresso(p))
+      .then((r) => {
+        if (!ativo) return;
+        if (r === "concluido") navegar(`/projeto/${id}/revisao${search}`, { replace: true });
+        else setEstado(r === "sem_chave" ? "sem_chave" : "limite");
+      })
+      .catch((e: unknown) => {
+        if (!ativo) return;
+        console.error(e);
+        const status = (e as { status?: number }).status;
+        setMensagemErro(
+          status === 400 || status === 403
+            ? "O Gemini recusou a chave. Confira a chave em Ajustes."
+            : "A conexão com o Gemini falhou. Verifique a internet e tente de novo.",
+        );
+        setEstado("erro");
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [id, search, navegar, rodada]);
+
+  if (estado === "sem_chave") {
+    return (
+      <section className="mx-auto max-w-xl px-4 py-16">
+        <Vazio
+          Icone={KeyRound}
+          titulo="Falta a chave do Gemini"
+          texto="A leitura dos projetos usa o Gemini do Google, no plano grátis. Crie a chave uma vez e cole em Ajustes."
+          acao={<Botao para="/ajustes">Cadastrar chave grátis</Botao>}
+        />
+      </section>
+    );
+  }
+
+  const indiceAtual = ETAPAS.findIndex((e) => e.id === progresso.etapa);
+  const fracao = Math.min(1, (indiceAtual + (progresso.total ? progresso.concluido / progresso.total : 0)) / ETAPAS.length);
+  const totalItens = itens?.filter((e) => e.codigo.valor).length ?? 0;
+
+  return (
+    <section className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-14">
+      <div className="flex flex-col gap-6">
+        <div>
+          <h1 className="text-3xl font-medium tracking-tight">
+            {estado === "limite" ? "Análise pausada" : estado === "erro" ? "A análise parou" : "Lendo o projeto"}
+          </h1>
+          <p className="mt-2 text-suave" aria-live="polite">
+            {estado === "rodando" ? `${progresso.mensagem}…` : estado === "limite" ? "Limite diário do Gemini grátis atingido. O que já foi lido está salvo." : mensagemErro}
+          </p>
+        </div>
+
+        {/* Páginas com a linha de varredura */}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] items-start gap-3 lg:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" aria-label="Páginas do projeto">
+          {(paginas ?? []).slice(0, 12).map((p) => (
+            <li key={p.id} className="relative overflow-hidden rounded-lg border border-linha bg-white">
+              <Miniatura blob={p.imagem} alt={`Página ${p.numero}`} style={{ aspectRatio: `${p.largura} / ${p.altura}` }} className="w-full object-contain" />
+              {estado === "rodando" && <span aria-hidden className="varredura" />}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <aside className="flex flex-col gap-6 rounded-cartao border border-linha bg-superficie p-6 shadow-cartao lg:self-start">
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-medium text-suave">Progresso</span>
+            <span className="text-sm font-semibold tabular-nums">{Math.round(fracao * 100)}%</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-superficie-2" role="progressbar" aria-valuenow={Math.round(fracao * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da análise">
+            <div className="h-full rounded-full bg-acao transition-[width] duration-500 ease-suave" style={{ width: `${fracao * 100}%` }} />
+          </div>
+        </div>
+
+        <ol className="flex flex-col gap-3">
+          {ETAPAS.map(({ id: etapa, rotulo, Icone }, i) => {
+            const feito = i < indiceAtual;
+            const atual = i === indiceAtual;
+            return (
+              <li key={etapa} className={`flex items-center gap-3 text-sm ${feito || atual ? "text-texto" : "text-suave"}`}>
+                <span className={`grid size-8 place-items-center rounded-full ${feito ? "bg-confirmado-fundo text-confirmado" : atual ? "bg-superficie-2 text-destaque" : "bg-superficie-2"}`}>
+                  <Icone className={`size-4 ${atual && estado === "rodando" ? "animate-pulse" : ""}`} strokeWidth={1.75} aria-hidden />
+                </span>
+                <span className={atual ? "font-semibold" : ""}>{rotulo}</span>
+                {atual && progresso.total > 1 && (
+                  <span className="ml-auto tabular-nums text-suave">
+                    {progresso.concluido}/{progresso.total}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <p className="border-t border-linha pt-4 text-sm">
+          <span className="font-semibold tabular-nums">{plural(totalItens, "esquadria")}</span>{" "}
+          <span className="text-suave">{totalItens === 1 ? "encontrada" : "encontradas"} até agora</span>
+        </p>
+
+        {estado === "limite" && (
+          <div className="flex flex-col gap-3">
+            <p className="flex items-start gap-2 text-sm text-suave">
+              <Clock className="mt-0.5 size-4 shrink-0 text-estimado" aria-hidden />
+              A cota grátis renova todo dia. Volte depois e continue de onde parou.
+            </p>
+            <Botao Icone={RotateCw} onClick={retomar}>
+              Continuar análise
+            </Botao>
+            {totalItens > 0 && (
+              <Botao variante="secundario" para={`/projeto/${id}/revisao${search}`}>
+                Revisar o que já foi lido
+              </Botao>
+            )}
+          </div>
+        )}
+        {estado === "erro" && (
+          <div className="flex flex-col gap-3">
+            <p className="flex items-start gap-2 text-sm text-conferir">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {mensagemErro}
+            </p>
+            <Botao Icone={RotateCw} onClick={retomar}>
+              Tentar de novo
+            </Botao>
+          </div>
+        )}
+      </aside>
+    </section>
+  );
+}
+
+export { Analise as Component };
