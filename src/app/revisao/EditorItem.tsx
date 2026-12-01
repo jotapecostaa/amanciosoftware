@@ -38,7 +38,7 @@ function Explicacao({ c, aoFocarOrigem, formatarFaixa }: { c: Campo<unknown>; ao
         <button
           type="button"
           onClick={() => aoFocarOrigem(c.origem!, c.origem!.trecho)}
-          className="rounded font-medium text-destaque underline decoration-1 underline-offset-2 hover:decoration-2"
+          className="relative rounded font-medium text-destaque underline decoration-1 underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 hover:decoration-2"
         >
           pág. {c.origem.pagina}
         </button>
@@ -68,7 +68,7 @@ function Grupo({ rotulo, c, children, aoAceitar, aoFocarOrigem, formatarFaixa, l
           {rotulo}
         </span>
         {c.status !== "confirmado" && c.valor !== null && (
-          <button type="button" onClick={aoAceitar} className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium text-destaque hover:bg-superficie-2">
+          <button type="button" onClick={aoAceitar} className="relative inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium text-destaque after:absolute after:-inset-y-2.5 hover:bg-superficie-2">
             <Check className="size-3.5" aria-hidden /> Confirmar
           </button>
         )}

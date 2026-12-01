@@ -50,7 +50,7 @@ export function AreaSoltar({ aoReceber, compacta = false }: AreaSoltarProps) {
         type="button"
         onClick={() => entrada.current?.click()}
         aria-describedby={dicaId}
-        className="mt-1 inline-flex min-h-11 items-center rounded-full bg-acao px-5 text-sm font-semibold text-acao-texto shadow-cartao transition-[filter,transform] duration-200 ease-suave hover:brightness-105 active:scale-[0.98]"
+        className="mt-1 inline-flex min-h-11 items-center rounded-full bg-acao px-5 text-sm font-semibold text-acao-texto shadow-cartao transition-[filter,transform] duration-200 ease-suave hover:brightness-105 active:scale-[0.96]"
       >
         Escolher arquivos
       </button>

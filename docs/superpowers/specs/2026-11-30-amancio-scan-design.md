@@ -1,6 +1,6 @@
 # Amancio Scan — Documento de design
 
-> **Status: aguardando aprovação.** Data: 30/11/2026.
+> **Status: aprovado e construído.** Data: 30/11/2026.
 > Convenção: **[confirmado]** fonte oficial · **[decisão]** escolha tomada · **[conferir]** depende de dado ou teste.
 
 ## Sumário
@@ -123,23 +123,22 @@ flowchart TB
 
 ## 6. Bibliotecas
 
-Versões conferidas no npm em 30/11/2026 e compatíveis entre si (dependências de pares checadas).
+Versões conferidas no npm em 30/11/2026 e compatíveis entre si (dependências de pares checadas). Atualizado na construção: sem Motion (animações em CSS bastaram) e sem TanStack Table (lista simples).
 
 | Parte | Biblioteca | Versão |
 |---|---|---|
 | Base | Vite + `@vitejs/plugin-react` | 8.4 / 6.3 |
 | Interface | React + React Router | 19.3 / 8.5 |
-| Linguagem | TypeScript | 7.0 |
+| Linguagem | TypeScript (6.0: o typescript-eslint ainda não aceita a 7) | 6.0 |
 | Estilo | Tailwind CSS (`@tailwindcss/vite`) | 4.3 |
-| Animação | Motion | 14.14 |
 | Ícones | Lucide React | 1.84 |
 | IA | `@google/genai` | 3.6 |
 | Leitura de PDF | `pdfjs-dist` | 6.5 |
 | Banco local | Dexie | 4.4 |
 | Validação e formato da IA | Zod (gera o JSON Schema enviado ao Gemini) | 4.6 |
-| Tabela de revisão | TanStack Table | 9.3 |
 | PDF da relação | `@react-pdf/renderer` | 4.9 |
-| Testes | Vitest + Playwright | 5.1 / 1.65 |
+| Fonte do PDF | `@fontsource/dm-sans` (estática) | 5.3 |
+| Testes | Vitest + Playwright + axe-core | 5.1 / 1.65 / 4.14 |
 | Publicação | Wrangler (Cloudflare) | 4.169 |
 
 ## 7. Análise com IA

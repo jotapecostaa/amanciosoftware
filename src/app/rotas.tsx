@@ -4,7 +4,6 @@
  */
 import { createBrowserRouter } from "react-router";
 import { Layout } from "./Layout";
-import { Provisoria } from "./Provisoria";
 
 export const rotas = createBrowserRouter([
   {
@@ -18,7 +17,7 @@ export const rotas = createBrowserRouter([
       { path: "projeto/:id/revisao", lazy: () => import("./revisao/Revisao") },
       { path: "projeto/:id/relacao", lazy: () => import("./relacao/Relacao") },
       { path: "ajustes", lazy: () => import("./ajustes/Ajustes") },
-      { path: "*", element: <Provisoria titulo="Página não encontrada" /> },
+      { path: "*", lazy: () => import("./NaoEncontrada") },
     ],
   },
 ]);

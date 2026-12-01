@@ -177,7 +177,7 @@ export function Revisao() {
             type="button"
             aria-selected={aba === a}
             onClick={() => setAba(a)}
-            className={`min-h-10 flex-1 rounded-full text-sm font-medium transition-colors ${aba === a ? "bg-superficie-2 text-texto" : "text-suave"}`}
+            className={`min-h-11 flex-1 rounded-full text-sm font-medium transition-colors ${aba === a ? "bg-superficie-2 text-texto" : "text-suave"}`}
           >
             {a === "itens" ? "Itens" : "Página"}
           </button>

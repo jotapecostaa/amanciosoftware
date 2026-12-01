@@ -50,7 +50,7 @@ export function Filtros({ itens, filtro, aoMudarFiltro, aoAlternarCategoria }: F
               type="button"
               aria-pressed={filtro.vista === v.id}
               onClick={() => aoMudarFiltro({ ...filtro, vista: v.id })}
-              className={`min-h-9 flex-1 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 sm:flex-none ${
+              className={`min-h-11 flex-1 rounded-full px-2 text-sm leading-tight font-medium transition-colors duration-150 sm:min-h-9 sm:flex-none sm:px-3 sm:whitespace-nowrap ${
                 filtro.vista === v.id ? "bg-superficie-2 text-texto" : "text-suave hover:text-texto"
               }`}
             >

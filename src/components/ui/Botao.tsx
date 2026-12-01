@@ -18,7 +18,7 @@ const VARIANTES: Record<Variante, string> = {
 };
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-[background-color,filter,transform,color] duration-200 ease-suave active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-[background-color,filter,transform,color] duration-200 ease-suave active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 select-none";
 
 interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: Variante;
