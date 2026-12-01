@@ -1,12 +1,11 @@
 /**
- * Moldura de todas as telas: topo fixo (logo, navegação, tema), conteúdo da
- * rota, rodapé com a logo oficial e fotos de obra, e os avisos rápidos.
+ * Moldura de todas as telas: topo fixo (logo e navegação), conteúdo da rota,
+ * rodapé de uma linha com a logo oficial, e os avisos rápidos.
  * A troca de tela usa View Transitions do navegador (suave, sem biblioteca).
  */
 import { FilePlus2, Home, Settings } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router";
 import { LogoOficial, Logo } from "../components/marca/Logo";
-import { AlternarTema } from "../components/tema/AlternarTema";
 import { ProvedorAvisos } from "../components/ui/Avisos";
 
 const NAVEGACAO = [
@@ -15,38 +14,13 @@ const NAVEGACAO = [
   { para: "/ajustes", rotulo: "Ajustes", Icone: Settings },
 ] as const;
 
-const FOTOS = [
-  { nome: "montagem", alt: "Quadro de alumínio sendo montado na fábrica da Amancio" },
-  { nome: "instalacao", alt: "Instalação de esquadria de alumínio em obra" },
-  { nome: "obra-casa-de-campo", alt: "Casa de campo com esquadrias de alumínio da Amancio" },
-] as const;
-
+/** Rodapé discreto: uma linha, para não tirar o foco do sistema. */
 function Rodape() {
   return (
-    <footer className="mt-16 border-t border-linha bg-superficie">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-center">
-        <div className="flex flex-col gap-3">
-          <LogoOficial />
-          <p className="text-sm text-suave">Fábrica de esquadrias de alumínio em Joinville-SC. Amancio Scan é a ferramenta interna de orçamento.</p>
-        </div>
-        <ul className="grid grid-cols-3 gap-2" aria-label="Obras da Amancio">
-          {FOTOS.map((f) => (
-            <li key={f.nome} className="overflow-hidden rounded-xl">
-              <picture>
-                <source type="image/avif" srcSet={`/fotos/${f.nome}-1000.avif`} />
-                <img
-                  src={`/fotos/${f.nome}-1000.webp`}
-                  alt={f.alt}
-                  width={1000}
-                  height={750}
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[4/3] w-full object-cover outline-1 -outline-offset-1 outline-black/10 transition-transform duration-500 ease-suave hover:scale-105 escuro:outline-white/10"
-                />
-              </picture>
-            </li>
-          ))}
-        </ul>
+    <footer className="mt-12 border-t border-linha">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-suave sm:px-6">
+        <LogoOficial />
+        <p>Amancio Esquadrias · Joinville-SC · uso interno</p>
       </div>
     </footer>
   );
@@ -85,7 +59,6 @@ export function Layout() {
                   <span className="hidden md:inline">{rotulo}</span>
                 </NavLink>
               ))}
-              <AlternarTema />
             </nav>
           </div>
         </header>

@@ -62,3 +62,42 @@ test("item sem medida: digitar largura e depois altura salva a medida", async ({
   await grupo.getByLabel("Altura (mm)").blur();
   await expect(page.getByRole("button", { name: /^Sem código/ })).toContainText("900 × 2.100 mm");
 });
+
+test("Suprema avaliada pelo diagrama do catálogo, com perfis e página", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: /^J01/ }).click(); // janela de correr 2 folhas 1200 × 1000
+  await expect(page.getByText(/Atende: Janela de correr 2 folhas \(SU-0040\/0041\/0102\), aguenta até 150 kg\/m²/)).toBeVisible();
+  await expect(page.getByText(/pág\. 20/)).toBeVisible();
+});
+
+test("régua: calibra numa cota conhecida e mede a janela por regra de três", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: /^J01/ }).click();
+  await page.getByRole("button", { name: "Medir com a régua" }).click();
+
+  const area = page.getByTestId("area-pagina");
+  await area.scrollIntoViewIfNeeded();
+  const caixa = (await area.boundingBox())!;
+  const arrastar = async (de: number, ate: number) => {
+    const y = caixa.y + Math.min(caixa.height * 0.3, 120); // dentro da tela
+    await page.mouse.move(caixa.x + caixa.width * de, y);
+    await page.mouse.down();
+    await page.mouse.move(caixa.x + caixa.width * ate, y, { steps: 5 });
+    await page.mouse.up();
+  };
+
+  // 1. Escala: 40% da largura da página = parede de 4,00 m
+  await arrastar(0.1, 0.5);
+  await page.getByLabel("Quanto mede essa cota?").fill("4,00");
+  await page.getByRole("button", { name: "Definir escala" }).click();
+
+  // 2. Medir: 15% da largura = 1.500 mm (± arredondamento do mouse)
+  await expect(page.getByText("2. Medir.")).toBeVisible();
+  await arrastar(0.1, 0.25);
+  await expect(page.getByText(/≈ 1\.[45]\d0 mm/)).toBeVisible();
+  await page.getByRole("button", { name: "Usar como largura" }).click();
+
+  await expect(page.getByText(/J01: largura 1\.[45]\d0 mm pela régua/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^J01/ })).toContainText(/1\.[45]\d0 × 1\.000 mm/);
+  await expect(page.getByRole("group", { name: "Medida" }).getByText(/medida com a régua/i)).toBeVisible();
+});

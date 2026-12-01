@@ -22,5 +22,5 @@ export async function gerarRelacaoPdf(projeto: Projeto, itens: Esquadria[], imag
 /** "relacao-2026-001-jose-filhos-ltda.pdf" */
 export function nomeArquivoRelacao(projeto: Projeto): string {
   const slug = (t: string) => normalizar(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `relacao-${slug(projeto.numeroOrcamento)}-${slug(projeto.cliente)}.pdf`;
+  return `relacao-${[projeto.numeroOrcamento, projeto.cliente].map(slug).filter(Boolean).join("-")}.pdf`;
 }

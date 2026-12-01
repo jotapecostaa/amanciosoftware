@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" style="background: #0a1013">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -8,23 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#f5f7f7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a1013" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0a1013" />
     <title>Amancio Scan</title>
-    <!--
-      Aplica o tema antes do primeiro desenho da página, para não piscar.
-      Mesma lógica de src/lib/tema.ts (chave "amancio-scan.tema").
-    -->
-    <script>
-      (function () {
-        var t = "sistema";
-        try { t = localStorage.getItem("amancio-scan.tema") || "sistema"; } catch (e) {}
-        if (t !== "claro" && t !== "escuro") {
-          t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
-        }
-        document.documentElement.dataset.theme = t;
-      })();
-    </script>
   </head>
   <body>
     <div id="raiz"></div>

@@ -47,6 +47,35 @@ beforeEach(async () => {
 });
 
 describe("executarAnalise", () => {
+  it("medida sem cota, com cota de referência e vão na planta: mede pela escala e usa a altura padrão", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(); // páginas de 100 × 100 px
+    const pelaEscala = itemIa("J09", 2, {
+      medida: { valor: { largura: 1400, altura: 1100, referencia: "vao" }, status: "estimado", base: "escala da planta", confianca: "media" },
+      // cota "4,00" com 40 px (400/1000 da página) → 100 mm/px; vão com 15 px → 1.500 mm
+      medicaoPlanta: { arquivoId: "ARQ", pagina: 2, cota: { mm: 4000, trecho: "4,00", caixa: [500, 100, 505, 500] }, vao: [480, 600, 490, 750] },
+    });
+    await executarAnalise(projetoId, criarAnalisadorSimulado([comArquivo(pelaEscala)]), semProgresso, { recortar: recortarFalso });
+
+    const [e] = await repo.listarItens(projetoId);
+    expect(e?.medida.valor).toEqual({ largura: 1500, altura: 1200, referencia: "vao" }); // altura padrão de janela de quarto
+    expect(e?.medida.status).toBe("estimado");
+    expect(e?.medida.base).toContain("escala");
+    // A escala fica salva na página, para a régua manual da revisão.
+    const pagina = (await repo.listarPaginas(projetoId)).find((p) => p.numero === 2);
+    expect(pagina?.escala).toMatchObject({ mmPorPx: 100, cotaMm: 4000, origem: "ia" });
+  });
+
+  it("medida confirmada no projeto não é trocada pela escala", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const confirmado = itemIa("J10", 2, {
+      medicaoPlanta: { arquivoId: "ARQ", pagina: 2, cota: { mm: 4000, caixa: [500, 100, 505, 500] }, vao: [480, 600, 490, 750] },
+    });
+    await executarAnalise(projetoId, criarAnalisadorSimulado([comArquivo(confirmado)]), semProgresso, { recortar: recortarFalso });
+    const [e] = await repo.listarItens(projetoId);
+    expect(e?.medida.valor).toMatchObject({ largura: 1200, altura: 1000 });
+    expect(e?.medida.status).toBe("confirmado");
+  });
+
   it("salva os itens válidos com Suprema avaliada, imagem recortada e projeto em revisão", async () => {
     const { projetoId, comArquivo } = await projetoComPaginas();
     const ia = criarAnalisadorSimulado([itemIa("J01", 1), itemIa("J02", 2), itemIa("J03", 3)].map(comArquivo));

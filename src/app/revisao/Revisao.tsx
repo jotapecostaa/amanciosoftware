@@ -14,14 +14,17 @@ import { useAviso } from "../../components/ui/Avisos";
 import { Botao } from "../../components/ui/Botao";
 import { Dialogo } from "../../components/ui/Dialogo";
 import { Vazio } from "../../components/ui/Vazio";
-import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
 import { banco } from "../../lib/db/banco";
 import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { ROTULO_TIPO, type Caixa, type Esquadria, type Origem, type Tipo } from "../../lib/dominio/tipos";
 import { recortar } from "../../lib/pdf/recortar";
-import type { RegraSuprema } from "../../lib/regras/suprema";
-import { novoItemManual } from "./edicao";
+import { DadosProjeto } from "../../components/DadosProjeto";
+import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { mm } from "../../lib/formatos";
+import { CONFIG_SUPREMA_PADRAO, lerConfigSuprema } from "../../lib/regras/configSuprema";
+import type { MedidaTipica } from "../../lib/regras/estimativa";
+import { medirNaPlanta, novoItemManual, type LocalRegua } from "./edicao";
 import { EditorItem } from "./EditorItem";
 import { contarParaConferir, filtrarItens, ordenarItens, proximoAConferir, type FiltroRevisao } from "./filtrar";
 import { Filtros } from "./Filtros";
@@ -44,7 +47,8 @@ export function Revisao() {
   const projeto = useConsulta(async () => (await repo.lerProjeto(id)) ?? null, [id]);
   const itensBrutos = useConsulta(() => repo.listarItens(id), [id]);
   const paginas = useConsulta(() => repo.listarPaginas(id), [id]);
-  const regras = useConsulta(() => repo.lerAjuste<RegraSuprema[]>("regras.suprema", REGRAS_SUPREMA), []) ?? REGRAS_SUPREMA;
+  const suprema = useConsulta(lerConfigSuprema, []) ?? CONFIG_SUPREMA_PADRAO;
+  const tabelaMedidas = useConsulta(() => repo.lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS), []) ?? MEDIDAS_TIPICAS;
 
   const [filtro, setFiltro] = useState<FiltroRevisao>({ vista: "todos", busca: "" });
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
@@ -86,6 +90,20 @@ export function Revisao() {
     await salvar({ ...e, incluido: !e.incluido });
     avisar({
       texto: e.incluido ? `${nomeDoItem(e)} saiu da relação.` : `${nomeDoItem(e)} voltou para a relação.`,
+      acao: { rotulo: "Desfazer", executar: () => void salvar(e) },
+    });
+  }
+
+  /** Medida tirada com a régua no visor vai para o item aberto (com desfazer). */
+  async function aplicarRegua(e: Esquadria, eixo: "largura" | "altura", valor: number, local: LocalRegua) {
+    const novo = medirNaPlanta(e, eixo, valor, local, tabelaMedidas, suprema);
+    if (!novo) {
+      avisar({ texto: `${nomeDoItem(e)} ainda não tem medida: meça a largura primeiro (ou a altura padrão do tipo em Ajustes).` });
+      return;
+    }
+    await salvar(novo);
+    avisar({
+      texto: `${nomeDoItem(e)}: ${eixo} ${mm(valor)} mm pela régua.`,
       acao: { rotulo: "Desfazer", executar: () => void salvar(e) },
     });
   }
@@ -162,9 +180,7 @@ export function Revisao() {
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-medium tracking-tight">Revisão</h1>
-          <p className="mt-1 truncate text-suave">
-            {projeto.cliente} · Orçamento {projeto.numeroOrcamento}
-          </p>
+          <DadosProjeto projeto={projeto} />
           {/* Barra de conferência */}
           <div className="mt-4 max-w-md">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
@@ -236,6 +252,7 @@ export function Revisao() {
             modoRecorte={modoRecorte}
             aoDefinirCaixa={definirRecorte}
             aoSairDoRecorte={() => setModoRecorte(false)}
+            aoMedir={selecionado && aberto ? (eixo, valor, local) => void aplicarRegua(selecionado, eixo, valor, local) : undefined}
           />
         </div>
 
@@ -257,7 +274,7 @@ export function Revisao() {
               editor={(e) => (
                 <EditorItem
                   item={e}
-                  regras={regras}
+                  suprema={suprema}
                   aoSalvar={salvar}
                   aoFocarOrigem={(origem, trecho) => {
                     setFoco({ origem, trecho });

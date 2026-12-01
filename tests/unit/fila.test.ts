@@ -32,6 +32,18 @@ describe("comNovaTentativa", () => {
     expect(chamadas).toBe(1);
   });
 
+  it("cota zero (modelo fora do plano grátis) sobe o erro original, sem esperar nem virar limite do dia", async () => {
+    let chamadas = 0;
+    const original = Object.assign(new Error("quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit: 0"), { status: 429 });
+    await expect(
+      comNovaTentativa(async () => {
+        chamadas++;
+        throw original;
+      }, { esperaBaseMs: 1 }),
+    ).rejects.toBe(original);
+    expect(chamadas).toBe(1);
+  });
+
   it("tenta de novo em servidor sobrecarregado (503)", async () => {
     let chamadas = 0;
     const r = await comNovaTentativa(async () => {

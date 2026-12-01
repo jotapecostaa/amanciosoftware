@@ -13,6 +13,17 @@ describe("instrucaoExtracao", () => {
     expect(texto).toContain("Janela (cozinha): 1.000–1.200 × 800–1.000 mm");
   });
 
+  it("lista a altura padrão de cada tipo, para usar com a escala", () => {
+    const texto = instrucaoExtracao(arquivos, bloco, [{ tipo: "janela", ambiente: "quarto", largura: [1200, 1500], altura: [1000, 1200], alturaPadrao: 1200 }]);
+    expect(texto).toContain("altura padrão 1.200");
+  });
+
+  it("pede a cota de referência e o vão para medir pela escala (método da régua)", () => {
+    const texto = instrucaoExtracao(arquivos, bloco);
+    expect(texto).toContain("medicaoPlanta");
+    expect(texto).toMatch(/régua/i);
+  });
+
   it("sem tabela, usa a de fábrica", () => {
     expect(instrucaoExtracao(arquivos, bloco)).toContain("Porta de giro: 700–900 × 2.100 mm");
   });

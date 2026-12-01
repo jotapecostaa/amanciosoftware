@@ -9,7 +9,7 @@
 Sistema interno da Amancio Esquadrias que lê projetos de arquitetura (PDF e foto)
 e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro.
 
-`Custo zero` · `Roda no navegador` · `Tema claro e escuro` · `Uso interno`
+`Custo zero` · `Roda no navegador` · `Tema escuro` · `Uso interno`
 
 </div>
 
@@ -41,14 +41,18 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    observações para o W.Vetro.
 4. **Estima medidas que faltam** (cota, escala, proporção ou medida típica), com base,
    confiança e faixa. Nunca como medida confirmada.
-5. **Avalia a linha Suprema** por regra cadastrada com fonte. Sem fonte confiável: **avaliar**.
-6. **Mostra a origem** de cada dado: arquivo, página e trecho, com a região destacada.
-7. **Revisão:** barra de conferência, **Próximo a conferir**, **Confirmar item** (aceita
+5. **Mede pela escala da planta**, como o orçamentista com a régua: uma cota escrita
+   (ex.: parede de 4,00 m) dá a escala, a largura da esquadria sai por regra de três e a
+   altura vem da altura padrão do tipo (Ajustes). Na revisão há a **régua manual** no visor.
+6. **Avalia a linha Suprema** pelos diagramas do catálogo técnico (largura × altura por
+   pressão de vento), dizendo se precisa de perfil de reforço. Sem fonte oficial: **avaliar**.
+7. **Mostra a origem** de cada dado: arquivo, página e trecho, com a região destacada.
+8. **Revisão:** barra de conferência, **Próximo a conferir**, **Confirmar item** (aceita
    as estimativas de uma vez), corrigir, adicionar, remover e tirar da relação com
    **Desfazer**, categorias inteiras fora da relação, **zoom** na página (Ctrl + roda,
    duplo clique, "Ver destaque"), recorte à mão e **Copiar para o W.Vetro** (linha pronta
    para colar). Atalhos: `J` `K` `N` `E` `X` `Esc` `?`.
-8. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
+9. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
    **Imprimir** (o mesmo arquivo) e **Baixar planilha** (CSV que abre no Excel).
 
 ## Como funciona
@@ -112,11 +116,11 @@ npm run e2e          # testes ponta a ponta (Chrome)
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run build` | Gera o site estático em `dist/` |
 | `npm run check` | Lint, tipos, testes unitários e build: tudo precisa passar |
-| `npm run e2e` | Testes no navegador, incluindo todas as larguras, os dois temas e acessibilidade |
+| `npm run e2e` | Testes no navegador, incluindo todas as larguras e acessibilidade |
 | `npm run e2e:producao` | Os fluxos principais na versão de produção (como no Cloudflare) |
 | `npm run deploy` | Confere tudo e publica no Cloudflare Pages (precisa de `npx wrangler login`) |
 | `node scripts/gerar-fixture.mjs` | Regera o projeto fictício de testes |
-| `node scripts/capturar.mjs <url> <pasta> 375:claro 1440:escuro` | Captura telas para conferência |
+| `node scripts/capturar.mjs <url> <pasta> 375 1440` | Captura telas para conferência |
 
 ## Publicar no Cloudflare Pages
 
@@ -174,20 +178,19 @@ src/
 │   ├── revisao/            Visor da página, lista, editor, filtros, edição (funções puras)
 │   ├── relacao/            Prévia do PDF, baixar e imprimir
 │   ├── ajustes/            Gemini, regras Suprema, medidas típicas, categorias, backup
-│   ├── Layout.tsx          Topo com logo, navegação e tema
+│   ├── Layout.tsx          Topo com logo e navegação, rodapé de uma linha
 │   └── rotas.tsx           Mapa de rotas
-├── components/             Peças reutilizáveis: Selo, Miniatura, AreaSoltar, logo, tema, ui/
+├── components/             Peças reutilizáveis: Selo, Miniatura, AreaSoltar, DadosProjeto, logo, ui/
 ├── data/                   Tabelas de fábrica: regras Suprema, medidas típicas, categorias
 ├── lib/
 │   ├── dominio/            Tipos, esquemas da IA, regras dos selos, ordem, item vazio
 │   ├── analise/            Contrato da IA, Gemini, instruções, fila, execução, simulado
-│   ├── regras/             Unidades (texto → mm), estimativa, Suprema, cruzamento
+│   ├── regras/             Unidades (texto → mm), escala (régua), estimativa, Suprema, cruzamento
 │   ├── pdf/                Páginas do PDF em imagem, recortes, fotos
 │   ├── relacao/            Layout e geração do PDF, imagens, impressão
 │   ├── db/                 Banco local (Dexie), repositório, backup
 │   ├── formatos.ts         Datas, medidas e rótulos em português
-│   └── tema.ts             Tema claro/escuro
-└── styles/                 Tokens de cor dos dois temas e estilos globais
+└── styles/                 Tokens de cor (tema escuro) e estilos globais
 tests/
 ├── unit/                   Vitest (regras, banco, análise, PDF, componentes)
 ├── e2e/                    Playwright (fluxos, responsivo, acessibilidade)
@@ -226,7 +229,7 @@ Tudo gratuito. Versões fixas no `package.json`.
 - **31 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
   revisão (edição, desfazer, próximo a conferir, zoom, copiar, atalhos, celular),
   relação (PDF, planilha, imprimir), ajustes, início. 17 deles também na versão de produção.
-- **Varredura completa:** 5 telas × 320/375/768/1024/1440 px × tema claro e escuro, sem
+- **Varredura completa:** 5 telas × 320/375/768/1024/1440 px, sem
   rolagem lateral nem erro no console, e checagem de acessibilidade (axe, WCAG AA).
 
 ## Pendências
@@ -234,10 +237,10 @@ Tudo gratuito. Versões fixas no `package.json`.
 | Pendência | Enquanto não chega |
 |---|---|
 | Primeira análise com a chave real do Gemini | Formato da resposta testado só com IA simulada |
-| Catálogo técnico atual da Suprema do fornecedor | Suprema mostra só "avaliar" com referências antigas/não oficiais |
+| Fornecedor confirmar perfis SU- e pressão de ensaio | Suprema usa os diagramas do catálogo Alcoa 2004 (pressão padrão 80 kg/m²) |
 | Print da tela de lançamento do W.Vetro | Colunas na ordem padrão |
 | 2 ou 3 projetos reais | Qualidade da leitura real ainda sem prova |
-| Validação das medidas típicas | Tabela de partida (editável em Ajustes) |
+| Validação das alturas padrão e medidas típicas | Tabela de partida (editável em Ajustes) |
 | Confirmar se o W.Vetro é lançado em mm | Tudo em mm |
 
 ## Documentação

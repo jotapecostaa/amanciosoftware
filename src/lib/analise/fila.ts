@@ -5,8 +5,12 @@
  *   de novo, com espera dobrando a cada vez (ou o tempo que o próprio Gemini pedir).
  * - Limite do DIA (cota "PerDay"): para na hora com `LimiteDiarioError`.
  *   O progresso fica salvo e a análise continua no dia seguinte.
+ * - Cota zero ("limit: 0"): o modelo não está no plano grátis; sobe na hora
+ *   (esperar não resolve; a tela pede para trocar de modelo).
  * - Outros erros (chave inválida, pedido errado): sobem sem nova tentativa.
  */
+
+import { semCotaNoGratis } from "./errosGemini";
 
 export class LimiteDiarioError extends Error {
   constructor(mensagem = "Limite diário do Gemini atingido. Continue amanhã.") {
@@ -38,6 +42,7 @@ export async function comNovaTentativa<T>(
       if (erro instanceof LimiteDiarioError) throw erro;
       const status = (erro as { status?: number }).status;
       const mensagem = String((erro as Error)?.message ?? "");
+      if (status === 429 && semCotaNoGratis(mensagem)) throw erro;
       if (status === 429 && /PerDay/i.test(mensagem)) throw new LimiteDiarioError();
       if (!status || !REPETIVEIS.has(status) || tentativa >= tentativas) throw erro;
       await dormir(esperaPedida(mensagem) ?? esperaBaseMs * 2 ** (tentativa - 1));

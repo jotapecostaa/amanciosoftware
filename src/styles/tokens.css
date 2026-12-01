@@ -1,41 +1,13 @@
 /*
  * Tokens de design do Amancio Scan.
  *
- * Duas paletas (clara e escura) trocadas por <html data-theme="...">.
+ * Tema único, escuro (a paleta medida do site da Amancio).
  * Componentes usam só as classes geradas daqui (bg-fundo, text-suave...),
  * nunca cor solta. Todos os pares texto/fundo passam de 4,5:1 (WCAG AA).
- * A paleta escura é a medida do site da Amancio.
+ * Desenhos, páginas do projeto e a logo oficial ficam sobre papel branco.
  */
 
-:root,
-[data-theme="claro"] {
-  color-scheme: light;
-  --c-fundo: #f5f7f7;
-  --c-superficie: #ffffff;
-  --c-superficie-2: #ecf1f1;
-  --c-texto: #0c1a26;
-  --c-suave: #52616a;
-  --c-linha: rgb(0 28 81 / 0.12);
-  --c-destaque: #0b7a65;
-  --c-acao: #18bc9c;
-  --c-acao-texto: #04241d;
-  --c-marinho: #001c51;
-  --c-confirmado: #0b7a65;
-  --c-confirmado-fundo: #e3f6f1;
-  --c-estimado: #8a5a00;
-  --c-estimado-fundo: #fff4db;
-  --c-conferir: #b42318;
-  --c-conferir-fundo: #feeceb;
-  --c-veu: rgb(245 247 247 / 0.86);
-  /* Desenhos e páginas ficam sobre papel branco nos dois temas: traço sempre marinho. */
-  --c-tinta: #001c51;
-  /* Cores oficiais da logo (medidas na imagem original). */
-  --c-marca-quadro: #3d5469;
-  --c-marca-nome: #001c51;
-  --sombra-cartao: 0 1px 2px rgb(0 28 81 / 0.06), 0 8px 24px -12px rgb(0 28 81 / 0.18);
-}
-
-[data-theme="escuro"] {
+:root {
   color-scheme: dark;
   --c-fundo: #0a1013;
   --c-superficie: #10171b;

@@ -14,7 +14,7 @@ import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { precisaConferir } from "../../lib/dominio/consistencia";
 import type { Projeto } from "../../lib/dominio/tipos";
-import { ROTULO_ETAPA, formatarData } from "../../lib/formatos";
+import { ROTULO_ETAPA, formatarData, rotuloOrcamento } from "../../lib/formatos";
 
 const destino = (p: Projeto) => `/projeto/${p.id}/${p.etapa === "enviado" || p.etapa === "analisando" ? "analise" : "revisao"}`;
 
@@ -57,7 +57,7 @@ function CartaoProjeto({ projeto, aoExcluir }: { projeto: Projeto; aoExcluir: ()
               </Link>
             </h3>
             <p className="mt-0.5 truncate text-sm text-suave">
-              Orçamento {projeto.numeroOrcamento} · {formatarData(projeto.criadoEm)}
+              {rotuloOrcamento(projeto.numeroOrcamento)} · {formatarData(projeto.criadoEm)}
             </p>
           </div>
           {resumo && resumo.total > 0 && (

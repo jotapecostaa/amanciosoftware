@@ -4,7 +4,7 @@
  *   1. mapa      — classifica as páginas (uma chamada)
  *   2. extracao  — lê as esquadrias bloco a bloco (cada bloco salvo na hora)
  *   3. imagens   — acha o desenho de cada código na página e recorta
- *   4. regras    — junta repetidos, cruza medidas, aplica categorias e Suprema
+ *   4. regras    — mede pela escala, junta repetidos, cruza medidas, categorias e Suprema
  *
  * Se o Gemini avisar que o limite do DIA acabou, para e devolve "limite_diario";
  * a próxima execução continua do ponto onde parou. Resposta inválida da IA é
@@ -12,17 +12,18 @@
  */
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
-import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
 import type { MedidaTipica } from "../regras/estimativa";
 import { normalizarEsquadria } from "../dominio/consistencia";
 import { esquadriaIaSchema } from "../dominio/esquemas";
 import { itemVazio } from "../dominio/itemVazio";
 import type { Caixa, Esquadria, Tipo } from "../dominio/tipos";
-import { banco, type ProgressoSalvo } from "../db/banco";
+import { banco, type PaginaSalva, type ProgressoSalvo } from "../db/banco";
 import * as repo from "../db/repositorio";
 import { recortar as recortarReal } from "../pdf/recortar";
 import { cruzar, mesclarRepetidos } from "../regras/cruzamento";
-import { avaliarSuprema, type RegraSuprema } from "../regras/suprema";
+import { calcularEscala, comprimentoCaixaPx, medidaPelaEscala, type EscalaPagina } from "../regras/escala";
+import { lerConfigSuprema } from "../regras/configSuprema";
+import { avaliarSuprema } from "../regras/suprema";
 import type { Analisador, Bloco, EntradaAnalise, Progresso, RefPagina } from "./analisador";
 import { LimiteDiarioError, comNovaTentativa } from "./fila";
 import { caixasSchema, extracaoSoltaSchema, mapaSchema, type MapaProjeto } from "./respostas";
@@ -151,15 +152,39 @@ async function processarImagensDaPagina(
   await banco.itens.bulkPut(atualizados);
 }
 
-/** Etapa final: junta repetidos, cruza medidas, aplica categorias excluídas e Suprema. */
+/**
+ * Medida pela escala (método da régua): para item sem medida confirmada e com a
+ * cota de referência e o vão localizados pela IA, o código faz a regra de três
+ * (mais preciso que a conta da IA). A escala da página fica salva para a régua manual.
+ */
+async function medirPelasEscalas(itens: Esquadria[], paginas: PaginaSalva[], tabela: MedidaTipica[]): Promise<Esquadria[]> {
+  const porId = new Map(paginas.map((p) => [p.id, p]));
+  const escalasNovas = new Map<string, EscalaPagina>();
+  const medidos = itens.map((e) => {
+    const m = e.medicaoPlanta;
+    const pagina = m && porId.get(`${m.arquivoId}:${m.pagina}`);
+    if (!m || !pagina || e.medida.status === "confirmado") return e;
+    const medida = medidaPelaEscala(m, pagina, e.tipo.valor, e.ambiente.valor, tabela);
+    if (!medida) return e;
+    const mmPorPx = calcularEscala(m.cota.mm, comprimentoCaixaPx(m.cota.caixa, pagina));
+    if (mmPorPx && !pagina.escala && !escalasNovas.has(pagina.id)) escalasNovas.set(pagina.id, { mmPorPx, cotaMm: m.cota.mm, origem: "ia" });
+    return { ...e, medida };
+  });
+  for (const [id, escala] of escalasNovas) await repo.salvarEscalaPagina(id, escala);
+  return medidos;
+}
+
+/** Etapa final: escala, junta repetidos, cruza medidas, aplica categorias excluídas e Suprema. */
 async function aplicarRegras(projetoId: string): Promise<void> {
-  const regras = await repo.lerAjuste<RegraSuprema[]>("regras.suprema", REGRAS_SUPREMA);
+  const { regras, pressao } = await lerConfigSuprema();
   const excluidas = new Set(await repo.lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS));
+  const tabela = await repo.lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS);
   const todos = await repo.listarItens(projetoId);
-  const finais = cruzar(mesclarRepetidos(todos)).map((e) => ({
+  const medidos = await medirPelasEscalas(todos, await repo.listarPaginas(projetoId), tabela);
+  const finais = cruzar(mesclarRepetidos(medidos)).map((e) => ({
     ...e,
     incluido: e.incluido && !(e.tipo.valor && excluidas.has(e.tipo.valor)),
-    suprema: avaliarSuprema(e, regras),
+    suprema: avaliarSuprema(e, regras, pressao),
   }));
   const manter = new Set(finais.map((e) => e.id));
   await banco.transaction("rw", banco.itens, async () => {

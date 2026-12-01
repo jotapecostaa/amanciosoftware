@@ -5,6 +5,7 @@
 import { ArrowLeft, Download, FileSpreadsheet, FileText, Printer, RotateCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
+import { DadosProjeto } from "../../components/DadosProjeto";
 import { Botao } from "../../components/ui/Botao";
 import { Vazio } from "../../components/ui/Vazio";
 import * as repo from "../../lib/db/repositorio";
@@ -87,11 +88,7 @@ export function Relacao() {
       <div className="flex flex-col gap-6">
         <div>
           <h1 className="text-3xl font-medium tracking-tight">Relação</h1>
-          {gerado && (
-            <p className="mt-1 text-suave">
-              {gerado.projeto.cliente} · Orçamento {gerado.projeto.numeroOrcamento}
-            </p>
-          )}
+          {gerado && <DadosProjeto projeto={gerado.projeto} aoSalvar={() => setRodada((r) => r + 1)} />}
         </div>
 
         {!gerado ? (

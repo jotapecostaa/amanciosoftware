@@ -7,6 +7,7 @@
  */
 import { Dexie, type EntityTable } from "dexie";
 import type { Esquadria, Projeto } from "../dominio/tipos";
+import type { EscalaPagina } from "../regras/escala";
 
 /** Arquivo enviado (PDF ou foto), guardado inteiro. */
 export interface ArquivoSalvo {
@@ -26,6 +27,8 @@ export interface PaginaSalva {
   imagem: Blob;
   largura: number;
   altura: number;
+  /** Escala da planta (mm por px), achada pela IA ou calibrada na régua. */
+  escala?: EscalaPagina;
 }
 
 /** Valor de ajuste por chave (ex.: "gemini.modelo"). */

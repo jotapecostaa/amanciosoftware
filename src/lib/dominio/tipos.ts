@@ -45,6 +45,17 @@ export interface Medida {
   referencia: "vao" | "esquadria" | "nao_informado";
 }
 
+/**
+ * O que a IA localizou na planta para medir pela escala (método da régua):
+ * uma cota escrita com a linha dela, e o vão da esquadria na parede.
+ */
+export interface MedicaoPlanta {
+  arquivoId: string;
+  pagina: number;
+  cota: { mm: number; trecho?: string; caixa: Caixa };
+  vao: Caixa;
+}
+
 export const TIPOS = [
   "janela",
   "porta_giro",
@@ -104,6 +115,8 @@ export interface Esquadria {
   suprema: AvaliacaoSuprema;
   imagem: ImagemEsquadria;
   observacoesWVetro: string;
+  /** Dados da planta para medir pela escala (quando a IA achou). */
+  medicaoPlanta?: MedicaoPlanta;
   /** false = filtrado para fora da relação. */
   incluido: boolean;
   /** true depois de qualquer edição manual. */

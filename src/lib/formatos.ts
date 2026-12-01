@@ -35,3 +35,6 @@ export const ROTULO_SUPREMA = { atende: "Atende", nao_atende: "Não atende", ava
 export function plural(n: number, palavra: string, plural = `${palavra}s`): string {
   return `${n} ${n === 1 ? palavra : plural}`;
 }
+
+/** "Orçamento 2026-001", ou aviso quando o nº ainda não foi informado (é opcional). */
+export const rotuloOrcamento = (numero: string) => (numero.trim() ? `Orçamento ${numero.trim()}` : "Sem nº de orçamento");

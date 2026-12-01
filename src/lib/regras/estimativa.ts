@@ -1,7 +1,8 @@
 /**
- * Medidas típicas para a estimativa grosseira (nível 4 da spec §8).
- * Só entra quando não há cota, escala nem proporção no projeto;
- * o resultado é sempre uma faixa de confiança baixa.
+ * Medidas típicas e alturas padrão por tipo e ambiente.
+ * - Altura padrão: usada junto com a largura medida pela escala da planta.
+ * - Faixas: estimativa grosseira, só quando não há cota nem escala no projeto
+ *   (sempre confiança baixa, com faixa).
  */
 import type { Tipo } from "../dominio/tipos";
 import { normalizar } from "./texto";
@@ -13,6 +14,8 @@ export interface MedidaTipica {
   /** [mínimo, máximo] em mm. */
   largura: [number, number];
   altura: [number, number];
+  /** Altura padrão (mm) usada com a largura medida pela escala. */
+  alturaPadrao?: number;
 }
 
 /**

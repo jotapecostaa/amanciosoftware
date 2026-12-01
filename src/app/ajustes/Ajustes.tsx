@@ -2,27 +2,26 @@
  * Ajustes: chave e modelo do Gemini, regras da linha Suprema, medidas típicas,
  * categorias fora da relação por padrão e backup. Tudo fica neste computador.
  */
-import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Botao } from "../../components/ui/Botao";
-import { CampoTexto } from "../../components/ui/Campo";
+import { CLASSE_ENTRADA, CampoTexto } from "../../components/ui/Campo";
 import { Chip } from "../../components/ui/Chip";
 import { DialogoConfirmar } from "../../components/ui/Dialogo";
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
-import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
-import { MODELO_PADRAO, testarChaveGemini } from "../../lib/analise/gemini";
+import { MODELOS_GRATIS, testarChaveGemini } from "../../lib/analise/gemini";
 import { exportarBackup, importarBackup } from "../../lib/db/backup";
 import { gravarAjuste, lerAjuste } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
-import type { RegraSuprema } from "../../lib/regras/suprema";
-import { AJUSTE_CHAVE, AJUSTE_MODELO } from "../analise/obterAnalisador";
+import { lerConfigSuprema } from "../../lib/regras/configSuprema";
+import { AJUSTE_CHAVE, AJUSTE_MODELO, lerModelo } from "../analise/obterAnalisador";
 import { EditorMedidas } from "./EditorMedidas";
 import { EditorRegras } from "./EditorRegras";
 
-type Aviso = { tipo: "ok" | "erro"; texto: string } | null;
+type Aviso = { tipo: "ok" | "erro"; texto: string; detalhe?: string } | null;
 
 function Secao({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {
   return (
@@ -40,12 +39,17 @@ function Mensagem({ aviso }: { aviso: Aviso }) {
   if (!aviso) return null;
   const Icone = aviso.tipo === "ok" ? CircleCheck : TriangleAlert;
   return (
-    <p role="status" className={`flex items-start gap-2 text-sm font-medium ${aviso.tipo === "ok" ? "text-confirmado" : "text-conferir"}`}>
+    <div role="status" className={`flex items-start gap-2 text-sm ${aviso.tipo === "ok" ? "text-confirmado" : "text-conferir"}`}>
       <Icone className="mt-0.5 size-4 shrink-0" aria-hidden />
-      {aviso.texto}
-    </p>
+      <p>
+        <span className="font-medium">{aviso.texto}</span>
+        {aviso.detalhe && <span className="mt-1 block font-mono text-xs break-words text-suave">Google: {aviso.detalhe}</span>}
+      </p>
+    </div>
   );
 }
+
+const ROTULO_MODELO = new Map<string, string>(MODELOS_GRATIS.map((m) => [m.id, m.rotulo]));
 
 function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; modeloInicial: string }) {
   const [chave, setChave] = useState(chaveInicial);
@@ -53,18 +57,32 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
   const [visivel, setVisivel] = useState(false);
   const [testando, setTestando] = useState(false);
   const [aviso, setAviso] = useState<Aviso>(null);
+  const opcoes = ROTULO_MODELO.has(modelo) ? MODELOS_GRATIS : [...MODELOS_GRATIS, { id: modelo, rotulo: modelo }];
 
   async function salvar() {
     await gravarAjuste(AJUSTE_CHAVE, chave.trim());
-    await gravarAjuste(AJUSTE_MODELO, modelo.trim() || MODELO_PADRAO);
-    setAviso({ tipo: "ok", texto: "Chave salva neste computador." });
+    await gravarAjuste(AJUSTE_MODELO, modelo);
+    setAviso({ tipo: "ok", texto: "Chave salva neste computador. Clique em Testar para conferir." });
   }
 
+  /** Testa; se outro modelo grátis funcionar, já troca e salva. */
   async function testar() {
     setTestando(true);
-    const r = await testarChaveGemini(chave.trim(), modelo.trim() || MODELO_PADRAO);
+    const r = await testarChaveGemini(chave.trim(), modelo);
     setTestando(false);
-    setAviso(r.ok ? { tipo: "ok", texto: "Chave e modelo funcionando." } : { tipo: "erro", texto: r.motivo });
+    if (!r.ok) {
+      setAviso({ tipo: "erro", texto: r.erro.texto, detalhe: r.erro.detalhe });
+      return;
+    }
+    await gravarAjuste(AJUSTE_CHAVE, chave.trim());
+    await gravarAjuste(AJUSTE_MODELO, r.modelo);
+    setModelo(r.modelo);
+    setAviso({
+      tipo: "ok",
+      texto: r.trocou
+        ? `Conectado. O modelo escolhido não está liberado na sua chave; troquei para ${r.modelo}, que funcionou. Já está salvo.`
+        : `Conectado com ${r.modelo}. Chave salva.`,
+    });
   }
 
   return (
@@ -88,13 +106,23 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
           {visivel ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
         </button>
       </div>
-      <CampoTexto rotulo="Modelo" value={modelo} onChange={(e) => setModelo(e.target.value)} ajuda={`Padrão: ${MODELO_PADRAO}. Use um modelo Flash grátis que aparece no AI Studio.`} spellCheck={false} />
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        Modelo
+        <select value={modelo} onChange={(e) => setModelo(e.target.value)} className={CLASSE_ENTRADA}>
+          {opcoes.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.rotulo}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs font-normal text-suave">Todos grátis e rápidos. O 3.8 Flash lê melhor as plantas; o Flash-Lite é mais rápido, mas erra mais. O teste troca sozinho para um que funcione na sua chave.</span>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Botao Icone={KeyRound} onClick={salvar} disabled={!chave.trim()}>
-          Salvar chave
+        <Botao Icone={PlugZap} onClick={testar} carregando={testando} disabled={!chave.trim()}>
+          Testar e salvar
         </Botao>
-        <Botao variante="secundario" onClick={testar} carregando={testando} disabled={!chave.trim()}>
-          Testar chave
+        <Botao variante="secundario" Icone={KeyRound} onClick={salvar} disabled={!chave.trim()}>
+          Só salvar
         </Botao>
         <a
           href="https://aistudio.google.com/apikey"
@@ -202,8 +230,8 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
 export function Ajustes() {
   const dados = useConsulta(async () => ({
     chave: await lerAjuste(AJUSTE_CHAVE, ""),
-    modelo: await lerAjuste(AJUSTE_MODELO, MODELO_PADRAO),
-    regras: await lerAjuste<RegraSuprema[]>("regras.suprema", REGRAS_SUPREMA),
+    modelo: await lerModelo(),
+    suprema: await lerConfigSuprema(),
     medidas: await lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
     categorias: await lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS),
   }), []);
@@ -223,10 +251,10 @@ export function Ajustes() {
           <Secao titulo="Gemini" texto="IA grátis do Google que lê os projetos.">
             <SecaoGemini chaveInicial={valores.chave} modeloInicial={valores.modelo} />
           </Secao>
-          <Secao titulo="Linha Suprema" texto="Limites com fonte. Fonte não confiável deixa o resultado em “avaliar”.">
-            <EditorRegras inicial={valores.regras} />
+          <Secao titulo="Linha Suprema" texto="Curvas do catálogo técnico da Suprema (largura × altura por pressão de vento). Fonte não oficial só mostra “avaliar”.">
+            <EditorRegras inicial={valores.suprema} />
           </Secao>
-          <Secao titulo="Medidas típicas" texto="Só para estimativa grosseira, quando o projeto não dá nenhuma base.">
+          <Secao titulo="Alturas padrão e medidas típicas" texto="A largura sai da escala da planta (IA ou régua) e a altura vem daqui. As faixas só entram quando o projeto não dá nenhuma base. Valores de partida: ajuste ao padrão da Amancio.">
             <EditorMedidas inicial={valores.medidas} />
           </Secao>
           <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">

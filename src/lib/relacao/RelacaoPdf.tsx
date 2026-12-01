@@ -13,7 +13,7 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 import { precisaConferir } from "../dominio/consistencia";
 import { agruparPorTipo } from "../dominio/ordem";
 import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto } from "../dominio/tipos";
-import { formatarData, formatarMedida, mm, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
+import { formatarData, formatarMedida, mm, rotuloOrcamento, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../formatos";
 import { FAMILIA_PDF } from "./fontes";
 
 export const AVISO_RODAPE = "Medidas estimadas precisam ser conferidas antes do orçamento final e da fabricação.";
@@ -135,14 +135,14 @@ export function RelacaoPdf({ projeto, itens, imagens, geradoEm, logo }: RelacaoP
   const conferir = naRelacao.filter(precisaConferir).length;
 
   return (
-    <Document title={`Relação de esquadrias — ${projeto.cliente} — ${projeto.numeroOrcamento}`} author="Amancio Esquadrias" creator="Amancio Scan" language="pt-BR">
+    <Document title={`Relação de esquadrias — ${projeto.cliente} — ${rotuloOrcamento(projeto.numeroOrcamento)}`} author="Amancio Esquadrias" creator="Amancio Scan" language="pt-BR">
       <Page size="A4" orientation="landscape" style={s.pagina}>
         <View style={s.topo} fixed>
           <Image src={logo} style={{ width: 146, height: 27 }} />
           <View style={{ alignItems: "flex-end" }}>
             <Text style={{ fontSize: 11, fontWeight: 600 }}>Relação de esquadrias de alumínio</Text>
             <Text style={{ color: COR.suave, marginTop: 2 }}>
-              Cliente {projeto.cliente} · Orçamento {projeto.numeroOrcamento} · {formatarData(geradoEm.toISOString())}
+              Cliente {projeto.cliente} · {rotuloOrcamento(projeto.numeroOrcamento)} · {formatarData(geradoEm.toISOString())}
             </Text>
           </View>
         </View>

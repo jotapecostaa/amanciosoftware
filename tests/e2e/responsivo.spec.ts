@@ -1,5 +1,5 @@
 /**
- * Ponta a ponta: todas as telas × larguras (320 a 1440) × temas.
+ * Ponta a ponta: todas as telas × larguras (320 a 1440), no tema escuro (o único).
  * Confere: sem rolagem lateral, sem erro no console e sem falha de
  * acessibilidade séria (axe: contraste, rótulos, nomes de botão...).
  * Salva capturas em tests/e2e/capturas (ignoradas pelo git).
@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { criarProjetoDemonstracao } from "./ajudantes";
 
 const LARGURAS = [320, 375, 768, 1024, 1440];
-const TEMAS = ["claro", "escuro"] as const;
+const TEMAS = ["escuro"] as const;
 
 async function conferir(page: Page, nome: string, largura: number, tema: string) {
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -23,7 +23,6 @@ for (const tema of TEMAS) {
     const erros: string[] = [];
     page.on("pageerror", (e) => erros.push(e.message));
     page.on("console", (m) => m.type() === "error" && erros.push(m.text()));
-    await page.emulateMedia({ colorScheme: tema === "escuro" ? "dark" : "light" });
 
     const id = await criarProjetoDemonstracao(page);
     const telas: [string, string][] = [
@@ -48,7 +47,6 @@ for (const tema of TEMAS) {
 
   test(`acessibilidade (axe) sem falha séria — tema ${tema}`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.emulateMedia({ colorScheme: tema === "escuro" ? "dark" : "light" });
     const id = await criarProjetoDemonstracao(page);
     await page.getByRole("button", { name: /^J01/ }).click(); // editor aberto entra na checagem
     const rotas = ["/", "/novo", `/projeto/${id}/revisao?simulado=1`, "/ajustes"];

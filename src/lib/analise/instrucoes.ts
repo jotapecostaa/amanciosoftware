@@ -8,15 +8,19 @@
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { ROTULO_TIPO } from "../dominio/tipos";
 import { mm } from "../formatos";
+import { alturaPadraoDe } from "../regras/escala";
 import type { MedidaTipica } from "../regras/estimativa";
 import type { ArquivoEntrada, Bloco, RefPagina } from "./analisador";
 
 const faixa = ([a, b]: [number, number]) => (a === b ? mm(a) : `${mm(a)}–${mm(b)}`);
 
-/** "Janela (quarto): 1.200–1.500 × 1.000–1.200 mm", uma por linha. */
+/** "Janela (quarto): 1.200–1.500 × 1.000–1.200 mm, altura padrão 1.200", uma por linha. */
 const listaMedidas = (medidas: MedidaTipica[]) =>
   medidas
-    .map((m) => `   - ${ROTULO_TIPO[m.tipo]}${m.ambiente ? ` (${m.ambiente})` : ""}: ${faixa(m.largura)} × ${faixa(m.altura)} mm`)
+    .map(
+      (m) =>
+        `   - ${ROTULO_TIPO[m.tipo]}${m.ambiente ? ` (${m.ambiente})` : ""}: ${faixa(m.largura)} × ${faixa(m.altura)} mm, altura padrão ${mm(alturaPadraoDe(m))}`,
+    )
     .join("\n");
 
 const listaArquivos = (arquivos: ArquivoEntrada[]) =>
@@ -60,7 +64,15 @@ REGRAS — siga todas:
    - "conferir" quando não há informação ou há contradição; valor null e o motivo em base.
 3. Medidas SEMPRE em milímetros (1,20 m = 1200; 120 cm = 1200). Em referencia diga se é do "vao" ou da "esquadria"; se o projeto não disser, "nao_informado".
 4. Medida faltando — estime nesta ordem e pare no primeiro nível possível:
-   a) cota escrita em outra página; b) escala da planta e cotas do ambiente; c) proporção com paredes e outras esquadrias de medida conhecida; d) medida típica do tipo e ambiente (tabela da Amancio, largura × altura):
+   a) cota escrita em outra página (status "confirmado" com essa origem);
+   b) ESCALA DA PLANTA, como o orçamentista faz com a régua: na mesma planta, escolha uma cota ESCRITA de parede ou ambiente
+      (ex.: "4,00"; de preferência na mesma direção e perto da esquadria) e preencha medicaoPlanta:
+        - cota.mm = valor da cota em mm (4,00 = 4000); cota.trecho = texto exato; cota.caixa = a LINHA DE COTA inteira, de um traço ao outro;
+        - vao = caixa do vão da esquadria na parede (só a abertura, de um lado ao outro);
+      o sistema mede os dois no desenho e faz a regra de três; a altura vem da altura padrão do tipo (tabela abaixo).
+      Na medida, ponha a sua leitura com status "estimado", base "escala da planta" e confiança "media";
+   c) proporção com paredes e outras esquadrias de medida conhecida;
+   d) medida típica do tipo e ambiente (tabela da Amancio: largura × altura e altura padrão):
 ${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
 5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").

@@ -1,5 +1,5 @@
 /**
- * Tela "Novo projeto": cliente, nº do orçamento e arquivos do projeto.
+ * Tela "Novo projeto": cliente, nº do orçamento (opcional, editável depois) e arquivos.
  * As páginas aparecem em miniatura enquanto são lidas. "Analisar projeto"
  * salva tudo no banco local e abre a análise.
  */
@@ -75,12 +75,11 @@ export function Novo() {
   useEffect(() => receberIniciais((local.state as { arquivos?: File[] } | null)?.arquivos), [local.state, receberIniciais]);
 
   const erroCliente = tentou && !cliente.trim() ? "Informe o nome do cliente." : undefined;
-  const erroNumero = tentou && !numero.trim() ? "Informe o nº do orçamento." : undefined;
 
   async function analisar(e: FormEvent) {
     e.preventDefault();
     setTentou(true);
-    if (!cliente.trim() || !numero.trim() || !prontos) return;
+    if (!cliente.trim() || !prontos) return;
     setSalvando(true);
     setErroSalvar(undefined);
     try {
@@ -105,7 +104,7 @@ export function Novo() {
       <form onSubmit={analisar} noValidate className="mt-8 flex flex-col gap-8">
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoTexto rotulo="Cliente" value={cliente} onChange={(e) => setCliente(e.target.value)} erro={erroCliente} autoComplete="off" required />
-          <CampoTexto rotulo="Nº do orçamento" value={numero} onChange={(e) => setNumero(e.target.value)} erro={erroNumero} autoComplete="off" required />
+          <CampoTexto rotulo="Nº do orçamento (opcional)" value={numero} onChange={(e) => setNumero(e.target.value)} ajuda="Dá para pôr depois, na revisão." autoComplete="off" />
         </div>
 
         <div className="flex flex-col gap-4">

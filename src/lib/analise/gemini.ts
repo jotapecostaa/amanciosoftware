@@ -13,6 +13,7 @@
 import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type Part } from "@google/genai";
 import type { z } from "zod";
 import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
+import { explicarErroGemini, type ErroGemini } from "./errosGemini";
 import type { Analisador, ArquivoEntrada, EntradaAnalise, PaginaEntrada } from "./analisador";
 import { instrucaoExtracao, instrucaoLocalizar, instrucaoMapa } from "./instrucoes";
 import { caixasSchema, extracaoSchema, mapaSchema, paraJsonSchema } from "./respostas";
@@ -24,8 +25,20 @@ export interface ConfigGemini {
   esperaArquivoMs?: number;
 }
 
+/**
+ * Modelos Flash do plano grátis (tabela "Free Tier" de ai.google.dev/gemini-api/docs/pricing,
+ * conferida em 01/12/2026). Em ordem de preferência: o primeiro lê melhor plantas;
+ * o Flash-Lite é o mais rápido e com mais cota, mas erra mais em desenho técnico.
+ */
+export const MODELOS_GRATIS = [
+  { id: "gemini-3.8-flash", rotulo: "Gemini 3.8 Flash (recomendado)" },
+  { id: "gemini-3.6-flash", rotulo: "Gemini 3.6 Flash" },
+  { id: "gemini-3.5-flash-lite", rotulo: "Gemini 3.5 Flash-Lite (mais rápido)" },
+  { id: "gemini-2.5-flash", rotulo: "Gemini 2.5 Flash (reserva)" },
+] as const;
+
 /** Modelo usado quando a pessoa não escolheu outro em Ajustes. */
-export const MODELO_PADRAO = "gemini-flash-latest";
+export const MODELO_PADRAO: string = MODELOS_GRATIS[0].id;
 
 const TEMPO_MAXIMO_PROCESSAMENTO_MS = 120_000;
 
@@ -37,19 +50,31 @@ const lerJson = (texto: string | undefined): unknown => {
   }
 };
 
+export type ResultadoTeste = { ok: true; modelo: string; trocou: boolean } | { ok: false; erro: ErroGemini };
+
+/** Erros em que vale tentar o próximo modelo da lista (o problema é o modelo, não a chave). */
+const TROCAR_MODELO = new Set<ErroGemini["motivo"]>(["modelo_inexistente", "modelo_sem_cota", "limite_dia"]);
+
 /**
- * Confere chave e modelo sem gastar cota de geração (consulta o modelo).
+ * Confere chave e modelo com uma geração mínima (1 consulta da cota): só listar o
+ * modelo não prova que o plano grátis libera gerar com ele. Se o problema for o
+ * modelo, tenta os outros modelos grátis e diz qual funcionou.
  */
-export async function testarChaveGemini(chave: string, modelo: string): Promise<{ ok: true } | { ok: false; motivo: string }> {
-  try {
-    await new GoogleGenAI({ apiKey: chave }).models.get({ model: modelo });
-    return { ok: true };
-  } catch (erro) {
-    const status = (erro as { status?: number }).status;
-    if (status === 404) return { ok: false, motivo: `Modelo "${modelo}" não encontrado. Confira o nome no Google AI Studio.` };
-    if (status === 400 || status === 401 || status === 403) return { ok: false, motivo: "O Google recusou a chave. Copie a chave de novo no AI Studio." };
-    return { ok: false, motivo: "Sem resposta do Google. Verifique a internet e tente de novo." };
+export async function testarChaveGemini(chave: string, modelo: string): Promise<ResultadoTeste> {
+  const ai = new GoogleGenAI({ apiKey: chave });
+  const candidatos = [modelo, ...MODELOS_GRATIS.map((m) => m.id).filter((m) => m !== modelo)];
+  let primeiroErro: ErroGemini | undefined;
+  for (const m of candidatos) {
+    try {
+      await ai.models.generateContent({ model: m, contents: "Responda apenas: ok", config: { maxOutputTokens: 16 } });
+      return { ok: true, modelo: m, trocou: m !== modelo };
+    } catch (e) {
+      const erro = explicarErroGemini(e, m);
+      primeiroErro ??= erro;
+      if (!TROCAR_MODELO.has(erro.motivo)) return { ok: false, erro };
+    }
   }
+  return { ok: false, erro: primeiroErro! };
 }
 
 export function criarAnalisadorGemini(config: ConfigGemini): Analisador {

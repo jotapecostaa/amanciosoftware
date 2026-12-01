@@ -43,6 +43,20 @@ export const medidaSchema = z.object({
   referencia: z.enum(["vao", "esquadria", "nao_informado"]),
 });
 
+const caixaSchema = z.array(z.number().min(0).max(1000)).min(4).max(4);
+
+/** Dados para medir pela escala da planta (método da régua). */
+export const medicaoPlantaSchema = z.object({
+  arquivoId: z.string(),
+  pagina: z.number().int().min(1),
+  cota: z.object({
+    mm: z.number().positive().describe("valor da cota escrita, em mm (4,00 m = 4000)"),
+    trecho: z.string().optional().describe("texto da cota como está no projeto"),
+    caixa: caixaSchema.describe("linha de cota inteira, [ymin, xmin, ymax, xmax] de 0 a 1000"),
+  }),
+  vao: caixaSchema.describe("vão da esquadria na parede, [ymin, xmin, ymax, xmax] de 0 a 1000"),
+});
+
 export const esquadriaIaSchema = z.object({
   codigo: campo(z.string()),
   ambiente: campo(z.string()),
@@ -59,6 +73,7 @@ export const esquadriaIaSchema = z.object({
     origem: origemSchema.optional(),
   }),
   observacoesWVetro: z.string().describe("dicas para achar o modelo e lançar no W.Vetro"),
+  medicaoPlanta: medicaoPlantaSchema.optional().describe("só quando a medida vem da escala da planta"),
 });
 
 /** Esquadria como a IA devolve (antes de ganhar id, projeto e avaliação). */

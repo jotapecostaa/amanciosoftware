@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const upload = vi.fn();
 const get = vi.fn();
 const generateContent = vi.fn();
-const getModelo = vi.fn();
 
 vi.mock("@google/genai", async (original) => {
   const real = await original<typeof import("@google/genai")>();
@@ -16,7 +15,7 @@ vi.mock("@google/genai", async (original) => {
     ...real,
     GoogleGenAI: class {
       files = { upload, get };
-      models = { generateContent, get: getModelo };
+      models = { generateContent };
     },
   };
 });
@@ -86,21 +85,38 @@ describe("criarAnalisadorGemini", () => {
 });
 
 describe("testarChaveGemini", () => {
-  it("chave e modelo válidos: ok", async () => {
-    getModelo.mockResolvedValue({ name: "models/m" });
-    expect(await testarChaveGemini("k", "m")).toEqual({ ok: true });
+  const erro = (status: number, mensagem: string) => Object.assign(new Error(mensagem), { status });
+
+  it("chave e modelo válidos: ok, sem trocar de modelo", async () => {
+    generateContent.mockResolvedValue({ text: "ok" });
+    expect(await testarChaveGemini("k", "gemini-3.8-flash")).toEqual({ ok: true, modelo: "gemini-3.8-flash", trocou: false });
+    expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
-  it("chave recusada: explica o motivo", async () => {
-    getModelo.mockRejectedValue(Object.assign(new Error("API key not valid"), { status: 400 }));
-    const r = await testarChaveGemini("k", "m");
+  it("chave recusada: explica e não tenta outros modelos", async () => {
+    generateContent.mockRejectedValue(erro(400, '{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","details":[{"reason":"API_KEY_INVALID"}]}}'));
+    const r = await testarChaveGemini("k", "gemini-3.8-flash");
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.motivo).toMatch(/chave/i);
+    if (!r.ok) {
+      expect(r.erro.motivo).toBe("chave_invalida");
+      expect(r.erro.detalhe).toBe("API key not valid. Please pass a valid API key.");
+    }
+    expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
-  it("modelo inexistente: diz que o modelo não foi achado", async () => {
-    getModelo.mockRejectedValue(Object.assign(new Error("not found"), { status: 404 }));
+  it("modelo sem cota no grátis: acha o próximo modelo grátis que funciona", async () => {
+    generateContent
+      .mockRejectedValueOnce(erro(404, "models/gemini-flash-latest is not found"))
+      .mockRejectedValueOnce(erro(429, "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-3.8-flash"))
+      .mockResolvedValueOnce({ text: "ok" });
+    const r = await testarChaveGemini("k", "gemini-flash-latest");
+    expect(r).toEqual({ ok: true, modelo: "gemini-3.6-flash", trocou: true });
+  });
+
+  it("nenhum modelo funciona: devolve o erro do modelo escolhido", async () => {
+    generateContent.mockRejectedValue(erro(404, "not found"));
     const r = await testarChaveGemini("k", "modelo-errado");
-    if (!r.ok) expect(r.motivo).toMatch(/modelo/i);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erro.texto).toMatch(/"modelo-errado"/);
   });
 });

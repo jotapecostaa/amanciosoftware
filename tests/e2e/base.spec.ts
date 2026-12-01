@@ -1,5 +1,5 @@
 /**
- * Ponta a ponta: casca do app (logo, navegação, tema, sem erros, sem rolagem lateral).
+ * Ponta a ponta: casca do app (logo, navegação, tema escuro, sem erros, sem rolagem lateral).
  */
 import { expect, test } from "@playwright/test";
 
@@ -14,17 +14,11 @@ test("abre a tela inicial com a logo e sem erros no console", async ({ page }) =
   expect(erros).toEqual([]);
 });
 
-test("o botão de tema troca entre claro e escuro e a escolha sobrevive ao recarregar", async ({ page }) => {
+test("tema único escuro, mesmo com o sistema no claro, e sem botão de tema", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-theme", "claro");
-
-  await page.getByRole("button", { name: /tema/i }).click();
-  await expect(html).toHaveAttribute("data-theme", "escuro");
-
-  await page.reload();
-  await expect(html).toHaveAttribute("data-theme", "escuro");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(10, 16, 19)");
+  await expect(page.getByRole("button", { name: /tema/i })).toHaveCount(0);
 });
 
 for (const largura of [320, 1440]) {

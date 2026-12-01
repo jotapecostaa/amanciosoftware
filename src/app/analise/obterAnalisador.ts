@@ -10,12 +10,20 @@ import { lerAjuste } from "../../lib/db/repositorio";
 export const AJUSTE_CHAVE = "gemini.chave";
 export const AJUSTE_MODELO = "gemini.modelo";
 
+/** Padrão antigo (até 12/2026): o apelido deixou de valer no plano grátis. */
+const MODELOS_ANTIGOS = new Set(["gemini-flash-latest"]);
+
+/** Modelo salvo em Ajustes; o padrão antigo vira o padrão atual. */
+export async function lerModelo(): Promise<string> {
+  const salvo = (await lerAjuste<string>(AJUSTE_MODELO, MODELO_PADRAO)).trim();
+  return !salvo || MODELOS_ANTIGOS.has(salvo) ? MODELO_PADRAO : salvo;
+}
+
 export const modoDemonstracao = (busca: string) => new URLSearchParams(busca).get("simulado") === "1";
 
 export async function obterAnalisador(busca: string): Promise<Analisador | null> {
   if (modoDemonstracao(busca)) return criarAnalisadorDemonstracao();
   const chave = (await lerAjuste<string>(AJUSTE_CHAVE, "")).trim();
   if (!chave) return null;
-  const modelo = (await lerAjuste<string>(AJUSTE_MODELO, MODELO_PADRAO)).trim() || MODELO_PADRAO;
-  return criarAnalisadorGemini({ chave, modelo });
+  return criarAnalisadorGemini({ chave, modelo: await lerModelo() });
 }

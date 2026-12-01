@@ -51,8 +51,8 @@ export function Logo({ className = "", semSelo = false }: LogoProps) {
 /** Logo oficial completa ("desde 1990"), sempre sobre branco como no original. */
 export function LogoOficial({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex self-start rounded-xl bg-white px-3 py-2 ring-1 ring-black/5 ${className}`}>
-      <img src="/marca/logo-amancio.webp" alt="Amancio Esquadrias, desde 1990" width={1084} height={200} className="h-8 w-auto" loading="lazy" />
+    <span className={`inline-flex self-start rounded-lg bg-white px-2 py-1 ${className}`}>
+      <img src="/marca/logo-amancio.webp" alt="Amancio Esquadrias, desde 1990" width={1084} height={200} className="h-5 w-auto" loading="lazy" />
     </span>
   );
 }

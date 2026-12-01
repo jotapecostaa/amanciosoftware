@@ -1,6 +1,7 @@
 /**
- * Editor da tabela de medidas típicas (faixas em mm por tipo e ambiente),
- * usada pela IA só na estimativa grosseira, quando o projeto não dá base.
+ * Editor da tabela de medidas típicas por tipo e ambiente (mm):
+ * - altura padrão: entra com a largura medida pela escala da planta (IA ou régua);
+ * - faixas: estimativa grosseira, só quando o projeto não dá cota nem escala.
  */
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { CLASSE_ENTRADA_COMPACTA } from "../../components/ui/Campo";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { gravarAjuste } from "../../lib/db/repositorio";
 import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
+import { alturaPadraoDe } from "../../lib/regras/escala";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
 
 const ENTRADA = `${CLASSE_ENTRADA_COMPACTA} tabular-nums`;
@@ -43,7 +45,7 @@ export function EditorMedidas({ inicial }: { inicial: MedidaTipica[] }) {
   return (
     <div className="flex flex-col gap-3">
       {medidas.map((m, i) => (
-        <fieldset key={i} className="grid grid-cols-2 gap-3 rounded-cartao border border-linha bg-superficie p-4 items-end sm:grid-cols-4 xl:grid-cols-[minmax(9rem,1.6fr)_minmax(6rem,1.2fr)_repeat(4,minmax(5rem,1fr))_auto]">
+        <fieldset key={i} className="grid grid-cols-2 gap-3 rounded-cartao border border-linha bg-superficie p-4 items-end sm:grid-cols-4 xl:grid-cols-[minmax(9rem,1.6fr)_minmax(6rem,1.2fr)_minmax(6rem,1.1fr)_repeat(4,minmax(5rem,1fr))_auto]">
           <legend className="sr-only">Medida típica {i + 1}</legend>
           <label className="flex flex-col gap-1 text-xs text-suave">
             Tipo
@@ -58,6 +60,17 @@ export function EditorMedidas({ inicial }: { inicial: MedidaTipica[] }) {
           <label className="flex flex-col gap-1 text-xs text-suave">
             Ambiente
             <input value={m.ambiente ?? ""} placeholder="qualquer" onChange={(e) => mudar(i, { ambiente: e.target.value || undefined })} onBlur={() => salvar(medidas)} className={ENTRADA} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-texto">
+            Altura padrão
+            <input
+              type="number"
+              min={0}
+              value={alturaPadraoDe(m)}
+              onChange={(e) => mudar(i, { alturaPadrao: Math.max(0, Math.round(Number(e.target.value))) })}
+              onBlur={() => salvar(medidas)}
+              className={ENTRADA}
+            />
           </label>
           {faixa(i, "largura", 0, "Largura mín.")}
           {faixa(i, "largura", 1, "Largura máx.")}
@@ -84,7 +97,7 @@ export function EditorMedidas({ inicial }: { inicial: MedidaTipica[] }) {
           variante="secundario"
           Icone={Plus}
           onClick={() => {
-            const lista: MedidaTipica[] = [...medidas, { tipo: "janela", largura: [1000, 1200], altura: [1000, 1200] }];
+            const lista: MedidaTipica[] = [...medidas, { tipo: "janela", largura: [1000, 1200], altura: [1000, 1200], alturaPadrao: 1200 }];
             setMedidas(lista);
             salvar(lista);
           }}

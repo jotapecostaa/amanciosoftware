@@ -69,6 +69,13 @@ export function normalizarEsquadria(e: EsquadriaIa, projetoId: string): Esquadri
     suprema: { resultado: "avaliar", nota: "Ainda não avaliada" },
     imagem: { tipo: e.imagem.tipo, origem: converterOrigem(e.imagem.origem) },
     observacoesWVetro: e.observacoesWVetro,
+    ...(e.medicaoPlanta && {
+      medicaoPlanta: {
+        ...e.medicaoPlanta,
+        cota: { ...e.medicaoPlanta.cota, caixa: e.medicaoPlanta.cota.caixa as Caixa },
+        vao: e.medicaoPlanta.vao as Caixa,
+      },
+    }),
     incluido: true,
     editadoPorPessoa: false,
   };

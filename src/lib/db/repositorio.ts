@@ -3,6 +3,7 @@
  * Dexie direto: passam por estas funções.
  */
 import type { Esquadria, Projeto } from "../dominio/tipos";
+import type { EscalaPagina } from "../regras/escala";
 import { banco, type ArquivoSalvo, type PaginaSalva, type ProgressoSalvo } from "./banco";
 
 // ---------- Projetos ----------
@@ -69,6 +70,11 @@ export function listarArquivos(projetoId: string): Promise<ArquivoSalvo[]> {
 /** Guarda as páginas renderizadas de um arquivo. */
 export async function salvarPaginas(arquivoId: string, paginas: Omit<PaginaSalva, "id" | "arquivoId">[]): Promise<void> {
   await banco.paginas.bulkAdd(paginas.map((p) => ({ ...p, id: `${arquivoId}:${p.numero}`, arquivoId })));
+}
+
+/** Guarda a escala da página (régua). */
+export async function salvarEscalaPagina(paginaId: string, escala: EscalaPagina): Promise<void> {
+  await banco.paginas.update(paginaId, { escala });
 }
 
 /** Páginas do projeto, na ordem dos arquivos enviados e do número da página. */

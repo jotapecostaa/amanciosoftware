@@ -19,12 +19,12 @@ const REFERENCIAS: [Medida["referencia"], string][] = [
   ["esquadria", "Esquadria"],
   ["nao_informado", "Não informado"],
 ];
-import type { RegraSuprema } from "../../lib/regras/suprema";
+import type { ConfigSuprema } from "../../lib/regras/configSuprema";
 import { aceitarCampo, confirmarItem, editarCampo, type CampoEditavel } from "./edicao";
 
 interface EditorItemProps {
   item: Esquadria;
-  regras: RegraSuprema[];
+  suprema: ConfigSuprema;
   aoSalvar: (novo: Esquadria) => void;
   aoFocarOrigem: (origem: Origem, trecho?: string) => void;
   aoAjustarRecorte: () => void;
@@ -84,7 +84,7 @@ function Grupo({ rotulo, c, children, aoAceitar, aoFocarOrigem, formatarFaixa, l
   );
 }
 
-export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRecorte, aoAlternarRelacao, aoRemover }: EditorItemProps) {
+export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRecorte, aoAlternarRelacao, aoRemover }: EditorItemProps) {
   const avisar = useAviso();
 
   async function copiar() {
@@ -97,8 +97,8 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
   }
 
   const salvar = <K extends CampoEditavel>(campo: K, valor: Parameters<typeof editarCampo<K>>[2], motivo?: string) =>
-    aoSalvar(editarCampo(item, campo, valor, regras, motivo));
-  const aceitar = (campo: CampoEditavel) => () => aoSalvar(aceitarCampo(item, campo, regras));
+    aoSalvar(editarCampo(item, campo, valor, suprema, motivo));
+  const aceitar = (campo: CampoEditavel) => () => aoSalvar(aceitarCampo(item, campo, suprema));
   const grupo = { aoFocarOrigem };
 
   /** Campo de texto que salva ao sair (só se mudou). */
@@ -263,7 +263,7 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
 
       <div className="flex flex-wrap gap-2 border-t border-linha pt-4">
         {precisaConferir(item) && (
-          <Botao Icone={CheckCheck} onClick={() => aoSalvar(confirmarItem(item, regras))} title="Aceita todas as estimativas deste item">
+          <Botao Icone={CheckCheck} onClick={() => aoSalvar(confirmarItem(item, suprema))} title="Aceita todas as estimativas deste item">
             Confirmar item
           </Botao>
         )}

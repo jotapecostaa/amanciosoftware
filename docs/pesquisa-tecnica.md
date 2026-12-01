@@ -45,36 +45,58 @@ de orçamento no plano contratado. Nada será construído dependendo disso sem c
 Linha de perfis de alumínio criada pela Alcoa e hoje fabricada por várias
 extrusoras (os códigos de perfil seguem o padrão `SU-xxx`).
 
-### Catálogo técnico Alcoa (GMPE 009, agosto de 2004)
+### Catálogo técnico Alcoa (GMPE 009, agosto de 2004) — revisado em 01/12/2026
 
-**Confirmado, mas antigo.** Pode não valer para o fornecedor atual da Amancio.
+**Fonte oficial do sistema Suprema.** Os perfis `SU-` continuam os mesmos nas
+extrusoras atuais (Alucentro, Poliformas e outras publicam as mesmas peças), mas
+**confirmar com o fornecedor da Amancio**.
 
-- Folha móvel do maxim-ar: máximo **900 × 900 mm**.
-- Janela de correr: **não ultrapassar 70 kg por folha**.
-- Peitoril: recomendado usar montantes para largura acima de **1600 mm**.
-- O catálogo traz "diagramas de dimensões" por tipologia, ligados à pressão de
-  ensaio (vento). Os limites de largura e altura foram lidos de forma automática e
-  **precisam ser conferidos página por página** antes de virar regra.
+O ponto principal: **a Suprema não tem uma altura máxima fixa**. O capítulo 4
+("Diagramas de dimensões", págs. 20 a 35) traz, para cada tipologia, curvas de
+**altura máxima × largura total** para cada **pressão de ensaio** (80, 100, 120 e
+150 kg/m², NBR 10821). Quanto mais larga, mais baixa pode ser; e a versão com
+perfil de reforço aguenta bem mais. Por isso o "1750 mm" do blog estava errado
+como regra: em 1.200 mm de largura a janela simples vai até ~1.480 mm a 80 kg/m²,
+e com o reforço SU-0049 passa de 2.500 mm.
+
+Curvas cadastradas no sistema (lidas dos gráficos, precisão ± 20 mm):
+
+| Tipologia | Perfis | Pág. | Faixa do diagrama (80 kg/m²) |
+|---|---|---|---|
+| Janela de correr 2 folhas | SU-0040/0041/0102 | 20 | L 1.030–2.150 · H máx. 1.550 → 1.220 |
+| Janela/porta 2 folhas com reforço | SU-0040/0102 + SU-0049 | 23 | L 1.120–2.380 · H máx. 2.650 → 2.020 |
+| Porta de correr 2 folhas reforçada | SU-0047 + SU-0049 | 24 | L 1.230–2.600 · H máx. 2.980 → 2.330 |
+| Janela de correr 4 folhas (central) | SU-0039/0291 | 21 | L 2.080–3.700 · H máx. 1.580 → 1.295 |
+| Janela/porta 4 folhas com reforço | SU-0044/0291 | 25 | L 2.300–3.920 · H máx. 2.600 → 2.190 |
+| Maxim-ar | SU-0086 | 27 | folha móvel até 900 × 900 mm |
+
+Outras observações do catálogo:
+
+- Portas e janelas reforçadas: **não ultrapassar 70 kg por folha**.
+- Peitoril: recomendado usar montantes para largura acima de **1600 mm** (pág. 30).
+- Há também diagramas de venezianas (págs. 22, 26, 32, 34) ainda não cadastrados.
+- Porta de giro e pivotante **não têm diagrama** no catálogo.
+
+Como o sistema usa: as regras de um tipo vão da mais leve para a reforçada; vale
+a primeira que passa na pressão escolhida em Ajustes (padrão 80 kg/m², a menor curva).
+A nota diz até que pressão a esquadria aguenta e se precisa de reforço.
 
 ### Tabela de alturas máximas (blog de serralheria)
 
-**Fonte não oficial.** Útil como referência, não como regra final.
+**Fonte não oficial e simplificada.** Ficou só para porta de giro (sem diagrama
+no catálogo), como referência "avaliar".
 
 | Tipologia | Limite indicado |
 |---|---|
-| Janela de correr 2, 3 ou 4 folhas | altura até 1750 mm |
-| Veneziana 2, 3 ou 6 folhas | altura até 1750 mm |
+| Janela de correr 2, 3 ou 4 folhas | altura até 1750 mm (ignora largura e vento) |
 | Porta de correr 2, 3, 4 ou 6 folhas | altura até 2800 mm |
-| Porta veneziana 2, 3 ou 6 folhas | altura até 2800 mm |
-| Porta camarão 1 ou 2 folhas | altura até 3650 mm |
 | Porta de giro | 2400 × 1000 mm |
 | Porta pivotante | 2400 × 1300 mm |
 
 ### Pendência
 
-Para o sistema afirmar "atende" ou "não atende", precisa do **catálogo técnico
-atual do fornecedor de perfil da Amancio**. Até lá, a avaliação da Suprema sai como
-**avaliar**, com essas fontes só como referência.
+Confirmar com o fornecedor de perfil da Amancio que os perfis `SU-` e os diagramas
+de 2004 valem para o material atual, e qual pressão de ensaio usar nas obras.
 
 ## Fontes
 

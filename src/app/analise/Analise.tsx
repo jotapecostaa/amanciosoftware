@@ -16,6 +16,7 @@ import { executarAnalise, type ResultadoExecucao } from "../../lib/analise/execu
 import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
 import { plural } from "../../lib/formatos";
+import { explicarErroGemini } from "../../lib/analise/errosGemini";
 import { obterAnalisador } from "./obterAnalisador";
 
 type Estado = "rodando" | "sem_chave" | "limite" | "erro";
@@ -72,12 +73,8 @@ export function Analise() {
       .catch((e: unknown) => {
         if (!ativo) return;
         console.error(e);
-        const status = (e as { status?: number }).status;
-        setMensagemErro(
-          status === 400 || status === 403
-            ? "O Gemini recusou a chave. Confira a chave em Ajustes."
-            : "A conexão com o Gemini falhou. Verifique a internet e tente de novo.",
-        );
+        const { texto, detalhe } = explicarErroGemini(e);
+        setMensagemErro(detalhe ? `${texto} (Google: ${detalhe})` : texto);
         setEstado("erro");
       });
     return () => {
@@ -183,9 +180,14 @@ export function Analise() {
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               {mensagemErro}
             </p>
-            <Botao Icone={RotateCw} onClick={retomar}>
-              Tentar de novo
-            </Botao>
+            <div className="flex flex-wrap gap-2">
+              <Botao Icone={RotateCw} onClick={retomar}>
+                Tentar de novo
+              </Botao>
+              <Botao variante="secundario" para="/ajustes">
+                Abrir Ajustes
+              </Botao>
+            </div>
           </div>
         )}
       </aside>

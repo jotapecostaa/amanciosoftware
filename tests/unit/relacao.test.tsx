@@ -45,5 +45,6 @@ describe("gerarRelacaoPdf", () => {
 
   it("nome do arquivo com nº do orçamento e cliente sem acento", () => {
     expect(nomeArquivoRelacao({ ...projeto, cliente: "José & Filhos Ltda." })).toBe("relacao-2026-001-jose-filhos-ltda.pdf");
+    expect(nomeArquivoRelacao({ ...projeto, numeroOrcamento: "" })).toBe("relacao-cliente-teste.pdf");
   });
 });

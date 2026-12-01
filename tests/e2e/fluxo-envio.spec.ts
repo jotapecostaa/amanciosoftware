@@ -54,3 +54,20 @@ test("sem chave do Gemini, a análise explica e leva para Ajustes", async ({ pag
   await page.getByRole("link", { name: "Cadastrar chave grátis" }).click();
   await expect(page).toHaveURL(/\/ajustes/);
 });
+
+test("nº do orçamento é opcional no começo e dá para pôr depois, na revisão", async ({ page }) => {
+  await page.goto("/novo?simulado=1");
+  await page.getByLabel("Cliente").fill("Sem número");
+  await page.locator("input[type=file]").setInputFiles(fixture);
+  await expect(page.getByRole("img", { name: /página 3/ })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Analisar projeto" }).click();
+  await page.waitForURL(/\/revisao/, { timeout: 20_000 });
+
+  await expect(page.getByText("Sem nº de orçamento")).toBeVisible();
+  await page.getByRole("button", { name: "Pôr nº do orçamento" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Dados do projeto" });
+  await dialogo.getByLabel("Nº do orçamento").fill("2026-777");
+  await dialogo.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Orçamento 2026-777")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Editar dados" })).toBeVisible();
+});

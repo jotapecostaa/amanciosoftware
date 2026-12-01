@@ -8,7 +8,7 @@ test("salva a chave do Gemini (campo mascarado) e ela continua depois de recarre
   const chave = page.getByLabel("Chave do Gemini");
   await expect(chave).toHaveAttribute("type", "password");
   await chave.fill("AIza-teste-123");
-  await page.getByRole("button", { name: "Salvar chave" }).click();
+  await page.getByRole("button", { name: "Só salvar" }).click();
   await expect(page.getByText("Chave salva neste computador")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Chave do Gemini")).toHaveValue("AIza-teste-123");
@@ -28,6 +28,21 @@ test("adiciona uma regra da linha Suprema com fonte", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("group", { name: /^Regra / })).toHaveCount(antes + 1);
   await expect(page.getByRole("group", { name: /^Regra / }).last().getByLabel("Fonte", { exact: true })).toHaveValue("Catálogo técnico 2026");
+});
+
+test("modelo do Gemini vem numa lista de modelos grátis, com o recomendado primeiro", async ({ page }) => {
+  await page.goto("/ajustes");
+  const modelo = page.getByLabel("Modelo");
+  await expect(modelo).toHaveValue("gemini-3.8-flash");
+  await expect(modelo.locator("option")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Testar e salvar" })).toBeDisabled(); // sem chave
+});
+
+test("pressão de ensaio da Suprema fica salva", async ({ page }) => {
+  await page.goto("/ajustes");
+  await page.getByLabel("Pressão de ensaio da obra").selectOption("120");
+  await page.reload();
+  await expect(page.getByLabel("Pressão de ensaio da obra")).toHaveValue("120");
 });
 
 test("exporta o backup em arquivo", async ({ page }) => {
