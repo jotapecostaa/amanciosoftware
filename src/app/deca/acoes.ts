@@ -12,7 +12,7 @@ import { ROTULO_TIPO, type Esquadria, type Medida } from "../../lib/dominio/tipo
 import { formatarMedida } from "../../lib/formatos";
 import { acrescentarMemoria, novaMemoria, type Memoria } from "../../lib/memoria";
 import type { ConfigSuprema } from "../../lib/regras/configSuprema";
-import { editarCampo } from "../revisao/edicao";
+import { editarCampo, reavaliar } from "../revisao/edicao";
 import type { AcaoDeca } from "./resposta";
 
 export interface ContextoAcoes {
@@ -23,7 +23,32 @@ export interface ContextoAcoes {
   suprema: ConfigSuprema;
 }
 
-export type Desfazer = { tipo: "item"; antes: Esquadria } | { tipo: "lembrou"; id: string } | { tipo: "esqueceu"; memoria: Memoria };
+export type Desfazer =
+  /** `depois`: o item logo após a mudança (para saber o que o Deca mudou); `correcao`: a que foi para o aprendizado. */
+  | { tipo: "item"; antes: Esquadria; depois: Esquadria; correcao?: Correcao }
+  | { tipo: "lembrou"; id: string }
+  | { tipo: "esqueceu"; memoria: Memoria };
+
+type DesfazerItem = Extract<Desfazer, { tipo: "item" }>;
+
+const iguais = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** Campos que não contam como "mudança": a Suprema e o "Editado" são recalculados. */
+const DERIVADOS = new Set<string>(["suprema", "editadoPorPessoa"]);
+
+/**
+ * Desfaz no item só o que o Deca mudou e que ninguém mexeu depois. Se nada mais mudou
+ * desde a ação, volta exatamente como era.
+ */
+export function desfazerNoItem(atual: Esquadria, d: DesfazerItem, suprema: ConfigSuprema): Esquadria {
+  const chaves = (Object.keys(d.depois) as (keyof Esquadria)[]).filter((k) => !DERIVADOS.has(k));
+  const doDeca = chaves.filter((k) => !iguais(d.antes[k], d.depois[k]));
+  const voltar = doDeca.filter((k) => iguais(atual[k], d.depois[k]));
+  const mexeuDepois = chaves.some((k) => !iguais(atual[k], d.depois[k]));
+  if (!mexeuDepois) return d.antes;
+  const resultado: Record<string, unknown> = { ...atual };
+  for (const k of voltar) resultado[k] = d.antes[k];
+  return reavaliar(resultado as unknown as Esquadria, suprema);
+}
 
 export interface ResultadoAcao {
   ok: boolean;
@@ -145,7 +170,8 @@ export function aplicarAcoes(acoes: AcaoDeca[], ctx: ContextoAcoes): Aplicado {
       if (mudou.length) {
         if (!originais.has(antes.id)) originais.set(antes.id, antes);
         itens = itens.map((e) => (e.id === antes.id ? novo : e));
-        resultados.push({ ok: true, texto: `${ref}: ${mudou.join(" · ")}`, desfazer: { tipo: "item", antes } });
+        const correcao = novaCorrecao(antes, novo);
+        resultados.push({ ok: true, texto: `${ref}: ${mudou.join(" · ")}`, desfazer: { tipo: "item", antes, depois: novo, ...(correcao && { correcao }) } });
       }
       if (naoDeu.length || !mudou.length) resultados.push({ ok: false, texto: `${ref}: ${naoDeu.length ? naoDeu.join("; ") : "nada para mudar"}.` });
     } else if (acao.tipo === "lembrar") {

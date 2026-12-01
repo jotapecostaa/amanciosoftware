@@ -2,6 +2,7 @@
  * Operações do banco local usadas pelas telas. As telas nunca falam com o
  * Dexie direto: passam por estas funções.
  */
+import { AJUSTE_MEMORIAS, chaveConversa, semOProjeto, type Memoria } from "../memoria";
 import type { Esquadria, Projeto } from "../dominio/tipos";
 import type { EscalaPagina } from "../regras/escala";
 import { banco, type ArquivoSalvo, type PaginaSalva, type ProgressoSalvo } from "./banco";
@@ -35,9 +36,12 @@ export async function atualizarProjeto(id: string, parcial: Partial<Omit<Projeto
   await banco.projetos.update(id, parcial);
 }
 
-/** Apaga o projeto e tudo que pertence a ele. */
+/** Apaga o projeto e tudo que pertence a ele (inclusive as notas e a conversa do Deca sobre ele). */
 export async function excluirProjeto(id: string): Promise<void> {
-  await banco.transaction("rw", [banco.projetos, banco.arquivos, banco.paginas, banco.itens, banco.progresso], async () => {
+  await banco.transaction("rw", [banco.projetos, banco.arquivos, banco.paginas, banco.itens, banco.progresso, banco.ajustes], async () => {
+    const memorias = (await banco.ajustes.get(AJUSTE_MEMORIAS))?.valor as Memoria[] | undefined;
+    if (memorias) await banco.ajustes.put({ chave: AJUSTE_MEMORIAS, valor: semOProjeto(memorias, id) });
+    await banco.ajustes.delete(chaveConversa(id));
     const arquivos = await banco.arquivos.where("projetoId").equals(id).primaryKeys();
     await banco.paginas.where("arquivoId").anyOf(arquivos).delete();
     await banco.arquivos.bulkDelete(arquivos);

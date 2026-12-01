@@ -20,6 +20,8 @@ export interface ArquivoSelecionado {
 export function useArquivos() {
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([]);
   const removidos = useRef(new Set<string>());
+  /** Saiu da tela: para de renderizar as páginas (não gasta o computador à toa). */
+  const saiu = useRef(false);
 
   const atualizar = useCallback((id: string, mudar: (a: ArquivoSelecionado) => ArquivoSelecionado) => {
     setArquivos((lista) => lista.map((a) => (a.id === id ? mudar(a) : a)));
@@ -32,7 +34,7 @@ export function useArquivos() {
           // Carrega o pdfjs só quando há PDF (deixa a primeira tela leve).
           const { renderizarPaginas } = await import("../../lib/pdf/renderizar");
           for await (const pagina of renderizarPaginas(sel.arquivo)) {
-            if (removidos.current.has(sel.id)) return;
+            if (saiu.current || removidos.current.has(sel.id)) return;
             atualizar(sel.id, (a) => ({ ...a, paginas: [...a.paginas, pagina] }));
           }
         } else {
@@ -83,7 +85,14 @@ export function useArquivos() {
     [adicionar],
   );
 
-  useEffect(() => () => removidos.current.clear(), []);
+  useEffect(() => {
+    saiu.current = false;
+    const lista = removidos.current;
+    return () => {
+      saiu.current = true;
+      lista.clear();
+    };
+  }, []);
 
   const validos = arquivos.filter((a) => a.estado !== "erro");
   return {

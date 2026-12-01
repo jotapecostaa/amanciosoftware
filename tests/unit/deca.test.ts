@@ -3,7 +3,8 @@
  * projeto aberto, a leitura da resposta e o histórico enviado ao Gemini.
  */
 import { describe, expect, it } from "vitest";
-import { aplicarAcoes, refsDosItens, type ContextoAcoes } from "../../src/app/deca/acoes";
+import { aplicarAcoes, desfazerNoItem, refsDosItens, type ContextoAcoes } from "../../src/app/deca/acoes";
+import { editarCampo } from "../../src/app/revisao/edicao";
 import { paraConteudos } from "../../src/app/deca/conversador";
 import { historicoParaIa } from "../../src/app/deca/conversa";
 import { instrucaoDeca } from "../../src/app/deca/instrucao";
@@ -38,7 +39,7 @@ describe("aplicarAcoes", () => {
     expect(novo.medida.valor).toEqual({ largura: 2400, altura: 1000, referencia: "vao" });
     expect(novo.editadoPorPessoa).toBe(true);
     expect(novo.suprema.nota).not.toBe("Ainda não avaliada");
-    expect(r.resultados).toEqual([{ ok: true, texto: "j02: modelo JANELA DE CORRER 04 FOLHAS · medida 2.400 × 1.000 mm", desfazer: { tipo: "item", antes: c.itens[1] } }]);
+    expect(r.resultados).toMatchObject([{ ok: true, texto: "j02: modelo JANELA DE CORRER 04 FOLHAS · medida 2.400 × 1.000 mm", desfazer: { tipo: "item", antes: c.itens[1], depois: novo } }]);
   });
 
   it("correção de modelo lido pela IA vira aprendizado", () => {
@@ -99,6 +100,36 @@ describe("aplicarAcoes", () => {
   it("sem projeto aberto, nota 'do projeto' vira hábito geral", () => {
     const r = aplicarAcoes([{ tipo: "lembrar", texto: "x", escopo: "projeto" }], ctx({ projetoId: null }));
     expect(r.memorias[0]!.projetoId).toBeNull();
+  });
+});
+
+describe("desfazer o que o Deca mudou", () => {
+  it("volta só os campos que o Deca mudou: o que a pessoa editou depois fica", () => {
+    const c = ctx();
+    const r = aplicarAcoes([{ tipo: "alterar_item", item: "J01", campos: { modelo: "JANELA DE CORRER 04 FOLHAS" } }], c);
+    const d = r.resultados[0]!.desfazer!;
+    expect(d.tipo).toBe("item");
+    if (d.tipo !== "item") return;
+    const depoisAMao = editarCampo(r.itens[0]!, "vidro", "laminado 8 mm", CONFIG_SUPREMA_PADRAO);
+    const voltou = desfazerNoItem(depoisAMao, d, CONFIG_SUPREMA_PADRAO);
+    expect(voltou.modelo).toEqual(c.itens[0]!.modelo);
+    expect(voltou.vidro.valor).toBe("laminado 8 mm");
+    expect(voltou.editadoPorPessoa).toBe(true);
+  });
+
+  it("sem mexer depois, volta exatamente como era; campo mudado de novo à mão não é desfeito", () => {
+    const c = ctx();
+    const r = aplicarAcoes([{ tipo: "alterar_item", item: "J01", campos: { modelo: "JANELA DE CORRER 04 FOLHAS" } }], c);
+    const d = r.resultados[0]!.desfazer!;
+    if (d.tipo !== "item") throw new Error("esperava item");
+    expect(desfazerNoItem(r.itens[0]!, d, CONFIG_SUPREMA_PADRAO)).toEqual(c.itens[0]);
+    const outroModelo = editarCampo(r.itens[0]!, "modelo", "JANELA DE CORRER 06 FOLHAS", CONFIG_SUPREMA_PADRAO);
+    expect(desfazerNoItem(outroModelo, d, CONFIG_SUPREMA_PADRAO).modelo.valor).toBe("JANELA DE CORRER 06 FOLHAS");
+  });
+
+  it("a correção de modelo que virou aprendizado vai junto no desfazer", () => {
+    const r = aplicarAcoes([{ tipo: "alterar_item", item: "J01", campos: { modelo: "JANELA DE CANTO DE CORRER 04 FOLHAS" } }], ctx());
+    expect(r.resultados[0]!.desfazer).toMatchObject({ tipo: "item", correcao: { campo: "modelo", correto: "JANELA DE CANTO DE CORRER 04 FOLHAS" } });
   });
 });
 

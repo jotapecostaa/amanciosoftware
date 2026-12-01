@@ -37,9 +37,12 @@ export function novaCorrecao(antes: Esquadria, depois: Esquadria): Correcao | nu
 
 /** Põe a correção na frente, sem repetir, guardando as mais recentes. */
 export function acrescentarCorrecao(lista: Correcao[], c: Correcao): Correcao[] {
-  const sem = lista.filter((x) => !(x.campo === c.campo && x.lido === c.lido && x.correto === c.correto));
-  return [c, ...sem].slice(0, LIMITE);
+  return [c, ...semCorrecao(lista, c)].slice(0, LIMITE);
 }
+
+/** Tira uma correção (desfeita): mesmo campo, mesmo lido e mesmo correto. */
+export const semCorrecao = (lista: Correcao[], c: Correcao) =>
+  lista.filter((x) => !(x.campo === c.campo && x.lido === c.lido && x.correto === c.correto));
 
 /** Trecho das instruções da IA com as correções (vazio se não houver). */
 export function textoDasCorrecoes(lista: Correcao[]): string {

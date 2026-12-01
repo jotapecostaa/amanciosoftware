@@ -4,12 +4,33 @@
  * Imagens e arquivos (Blob) viram texto base64 dentro do JSON e voltam a ser
  * Blob na importação. A chave do Gemini NÃO vai no backup: o arquivo pode ser
  * copiado para outro lugar, e a chave se digita de novo em Ajustes.
+ *
+ * Versão 2: a imagem de cada página NÃO vai (é a maior parte do peso e sai de novo
+ * do PDF ou da foto original, que vão). Na importação ela é refeita, com a mesma
+ * largura; escala da régua e recortes ficam. Backup da versão 1 continua entrando.
+ * O arquivo é montado em pedaços (uma linha de cada vez), sem um texto gigante só.
  */
 import { base64ParaBlob, blobParaBase64 } from "../arquivos/base64";
-import { banco } from "./banco";
+import { banco, type ArquivoSalvo } from "./banco";
 
 const ASSINATURA = "amancio-scan-backup";
-const VERSAO = 1;
+const VERSAO = 2;
+
+/** Imagem de cada página (número → imagem) refeita a partir do arquivo original. */
+export type RefazerPaginas = (arquivo: ArquivoSalvo) => Promise<Map<number, Blob>>;
+
+/** No app: PDF pelo pdfjs (mesma largura da tela Novo), foto pelo mesmo redimensionamento. */
+const refazerPaginasReal: RefazerPaginas = async (arquivo) => {
+  const imagens = new Map<number, Blob>();
+  if (arquivo.mime === "application/pdf") {
+    const { renderizarPaginas } = await import("../pdf/renderizar");
+    for await (const p of renderizarPaginas(arquivo.blob)) imagens.set(p.numero, p.imagem);
+  } else {
+    const { imagemDeFoto } = await import("../pdf/imagem");
+    imagens.set(1, (await imagemDeFoto(arquivo.blob)).imagem);
+  }
+  return imagens;
+};
 /** A chave (segurança) e o uso da cota (é deste computador) ficam fora. */
 const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave", "gemini.uso"]);
 
@@ -42,23 +63,36 @@ function desserializar(valor: unknown): unknown {
   return valor;
 }
 
-/** Gera o arquivo de backup com todas as tabelas. */
+/** Gera o arquivo de backup com todas as tabelas (páginas sem a imagem). */
 export async function exportarBackup(): Promise<Blob> {
-  const tabelas: Record<string, unknown> = {};
-  for (const tabela of banco.tables) {
-    let linhas = await tabela.toArray();
-    if (tabela.name === "ajustes") linhas = linhas.filter((a: { chave: string }) => !CHAVES_FORA_DO_BACKUP.has(a.chave));
-    tabelas[tabela.name] = await serializar(linhas);
+  const cabecalho = { assinatura: ASSINATURA, versao: VERSAO, exportadoEm: new Date().toISOString() };
+  const pedacos: (string | Blob)[] = [`${JSON.stringify(cabecalho).slice(0, -1)},"tabelas":{`];
+  for (const [i, tabela] of banco.tables.entries()) {
+    pedacos.push(`${i ? "," : ""}${JSON.stringify(tabela.name)}:[`);
+    let primeira = true;
+    for (const linha of await tabela.toArray()) {
+      if (tabela.name === "ajustes" && CHAVES_FORA_DO_BACKUP.has((linha as { chave: string }).chave)) continue;
+      const salvar = tabela.name === "paginas" ? semImagem(linha as Record<string, unknown>) : linha;
+      pedacos.push(`${primeira ? "" : ","}${JSON.stringify(await serializar(salvar))}`);
+      primeira = false;
+    }
+    pedacos.push("]");
   }
-  const conteudo = { assinatura: ASSINATURA, versao: VERSAO, exportadoEm: new Date().toISOString(), tabelas };
-  return new Blob([JSON.stringify(conteudo)], { type: "application/json" });
+  pedacos.push("}}");
+  return new Blob(pedacos, { type: "application/json" });
+}
+
+function semImagem(pagina: Record<string, unknown>): Record<string, unknown> {
+  const { imagem: _imagem, ...resto } = pagina;
+  void _imagem;
+  return resto;
 }
 
 /**
  * Substitui o banco pelo conteúdo do backup (a chave do Gemini é mantida).
  * Lança erro se o arquivo não for um backup do Amancio Scan.
  */
-export async function importarBackup(arquivo: Blob): Promise<{ projetos: number }> {
+export async function importarBackup(arquivo: Blob, refazerPaginas: RefazerPaginas = refazerPaginasReal): Promise<{ projetos: number }> {
   let conteudo: { assinatura?: string; versao?: number; tabelas?: Record<string, unknown[]> };
   try {
     conteudo = JSON.parse(await arquivo.text());
@@ -70,6 +104,17 @@ export async function importarBackup(arquivo: Blob): Promise<{ projetos: number 
   }
 
   const tabelas = conteudo.tabelas;
+  const linhasDe = (nome: string) => desserializar(tabelas[nome] ?? []) as Record<string, unknown>[];
+  // Páginas sem imagem (backup v2): refaz a partir do arquivo original ANTES de abrir a
+  // transação (o banco fecha a transação se ela esperar por outra coisa).
+  const paginas = linhasDe("paginas");
+  const arquivosSemImagem = new Set(paginas.filter((p) => !(p.imagem instanceof Blob)).map((p) => p.arquivoId as string));
+  for (const arq of linhasDe("arquivos") as unknown as ArquivoSalvo[]) {
+    if (!arquivosSemImagem.has(arq.id)) continue;
+    const imagens = await refazerPaginas(arq);
+    for (const p of paginas) if (p.arquivoId === arq.id && !(p.imagem instanceof Blob)) p.imagem = imagens.get(p.numero as number);
+  }
+
   await banco.transaction("rw", banco.tables, async () => {
     for (const tabela of banco.tables) {
       if (tabela.name === "ajustes") {
@@ -77,8 +122,7 @@ export async function importarBackup(arquivo: Blob): Promise<{ projetos: number 
       } else {
         await tabela.clear();
       }
-      const linhas = desserializar(tabelas[tabela.name] ?? []) as object[];
-      await tabela.bulkPut(linhas);
+      await tabela.bulkPut(tabela.name === "paginas" ? paginas : linhasDe(tabela.name));
     }
   });
   return { projetos: (tabelas.projetos ?? []).length };

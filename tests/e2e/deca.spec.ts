@@ -35,6 +35,11 @@ test("Deca guarda memória, muda item com Desfazer e a memória aparece em Ajust
   const ajustes = page.getByRole("main");
   await expect(ajustes.getByText("janela de banheiro aqui é maxim-ar")).toBeVisible();
   await expect(ajustes.getByText(/^Hábito geral ·/)).toBeVisible();
+
+  // Cada projeto tem a sua conversa: fora do projeto, o Deca começa do zero.
+  await page.getByRole("button", { name: "Deca, assistente" }).click();
+  await expect(deca.getByText("Oi, eu sou o Deca")).toBeVisible();
+  await expect(deca.getByText("Deixa a J01 com 4 folhas")).toHaveCount(0);
 });
 
 test("sem chave, o Deca manda para Ajustes; no celular abre em tela cheia e fecha com Esc", async ({ page }) => {

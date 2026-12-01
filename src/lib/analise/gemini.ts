@@ -250,7 +250,16 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     },
 
     async extrair(entrada, bloco, sinal) {
-      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes, entrada.memorias), extracaoSchema, sinal);
+      // Só os arquivos das páginas do bloco e do quadro de esquadrias (num projeto de fotos,
+      // mandar todas em cada consulta pesava no limite por minuto e deixava mais lento).
+      const ids = new Set([...bloco.paginas, ...bloco.contexto].map((p) => p.arquivoId));
+      const doBloco = { ...entrada, arquivos: entrada.arquivos.filter((a) => ids.has(a.id)) };
+      return pedir(
+        await partesDosArquivos(doBloco, sinal),
+        instrucaoExtracao(doBloco.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes, entrada.memorias),
+        extracaoSchema,
+        sinal,
+      );
     },
 
     async localizar(lote, sinal) {

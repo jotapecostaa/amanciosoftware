@@ -1,19 +1,20 @@
 /**
- * A conversa com o Deca: guarda as mensagens (Ajustes, "deca.conversa"), monta o
+ * A conversa com o Deca, uma por projeto (Ajustes, "deca.conversa.<projeto>"; sem
+ * projeto aberto, "deca.conversa"): guarda as mensagens, monta o
  * contexto do momento, pede a resposta, executa as ações e salva o resultado.
  * O "Desfazer" de cada ação vale enquanto a tela está aberta (não vai para o banco).
  */
-import { acrescentarCorrecao, AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
+import { acrescentarCorrecao, AJUSTE_CORRECOES, semCorrecao, type Correcao } from "../../lib/aprendizado";
+import { banco } from "../../lib/db/banco";
 import * as repo from "../../lib/db/repositorio";
 import { ordenarItens } from "../../lib/dominio/ordem";
-import { AJUSTE_MEMORIAS, hojeLocal, memoriasQueValem, type Memoria } from "../../lib/memoria";
+import { AJUSTE_MEMORIAS, chaveConversa, hojeLocal, memoriasQueValem, type Memoria } from "../../lib/memoria";
 import { lerConfigSuprema } from "../../lib/regras/configSuprema";
-import { aplicarAcoes, type Desfazer } from "./acoes";
+import { aplicarAcoes, desfazerNoItem, type Desfazer } from "./acoes";
 import type { Conversador, MensagemIa } from "./conversador";
 import { instrucaoDeca } from "./instrucao";
 import { lerRespostaDeca } from "./resposta";
 
-export const AJUSTE_CONVERSA = "deca.conversa";
 /** Mensagens guardadas; só as últimas vão para a IA. */
 const LIMITE_GUARDADAS = 60;
 const LIMITE_PARA_IA = 12;
@@ -26,9 +27,9 @@ export interface MensagemDeca {
   resultados?: { ok: boolean; texto: string }[];
 }
 
-export const lerConversa = () => repo.lerAjuste<MensagemDeca[]>(AJUSTE_CONVERSA, []);
-const gravarConversa = (lista: MensagemDeca[]) => repo.gravarAjuste(AJUSTE_CONVERSA, lista.slice(-LIMITE_GUARDADAS));
-export const limparConversa = () => repo.gravarAjuste(AJUSTE_CONVERSA, []);
+export const lerConversa = (projetoId: string | null) => repo.lerAjuste<MensagemDeca[]>(chaveConversa(projetoId), []);
+const gravarConversa = (projetoId: string | null, lista: MensagemDeca[]) => repo.gravarAjuste(chaveConversa(projetoId), lista.slice(-LIMITE_GUARDADAS));
+export const limparConversa = (projetoId: string | null) => repo.gravarAjuste(chaveConversa(projetoId), []);
 
 const novaMensagem = (autor: MensagemDeca["autor"], texto: string, resultados?: MensagemDeca["resultados"]): MensagemDeca => ({
   id: crypto.randomUUID(),
@@ -46,8 +47,8 @@ export function historicoParaIa(lista: MensagemDeca[]): MensagemIa[] {
 }
 
 /** Põe a fala da pessoa na conversa (aparece na hora, antes da resposta). */
-export async function registrarPergunta(texto: string): Promise<void> {
-  await gravarConversa([...(await lerConversa()), novaMensagem("pessoa", texto)]);
+export async function registrarPergunta(texto: string, projetoId: string | null): Promise<void> {
+  await gravarConversa(projetoId, [...(await lerConversa(projetoId)), novaMensagem("pessoa", texto)]);
 }
 
 /**
@@ -74,7 +75,7 @@ export async function responder(opcoes: {
     memorias: memoriasQueValem(todasMemorias, projeto?.id ?? null),
     hoje: hojeLocal(),
   });
-  const bruto = await opcoes.conversador.responder(historicoParaIa(await lerConversa()), sistema, opcoes.sinal);
+  const bruto = await opcoes.conversador.responder(historicoParaIa(await lerConversa(projetoId)), sistema, opcoes.sinal);
   const resposta = lerRespostaDeca(bruto);
   if (!resposta) throw new Error("O Deca respondeu fora do formato. Tente de novo.");
 
@@ -92,16 +93,24 @@ export async function responder(opcoes: {
     resposta.resposta.trim(),
     aplicado.resultados.map(({ ok, texto }) => ({ ok, texto })),
   );
-  await gravarConversa([...(await lerConversa()), mensagem]);
+  await gravarConversa(projetoId, [...(await lerConversa(projetoId)), mensagem]);
   return { id: mensagem.id, desfazer: aplicado.resultados.map((r) => r.desfazer) };
 }
 
-/** Volta uma ação do Deca (item como estava; memória nova apagada; memória esquecida de volta). */
-export async function desfazer(d: Desfazer): Promise<void> {
+/**
+ * Volta uma ação do Deca: no item, só os campos que ele mudou (o que a pessoa editou
+ * depois fica) e a correção que tinha ido para o aprendizado; memória nova apagada;
+ * memória esquecida de volta. Devolve false se o item já foi apagado (nada a fazer).
+ */
+export async function desfazer(d: Desfazer): Promise<boolean> {
   if (d.tipo === "item") {
-    await repo.salvarItens(d.antes.projetoId, [d.antes]);
-    return;
+    const atual = await banco.itens.get(d.antes.id);
+    if (!atual) return false;
+    await repo.salvarItens(atual.projetoId, [desfazerNoItem(atual, d, await lerConfigSuprema())]);
+    if (d.correcao) await repo.gravarAjuste(AJUSTE_CORRECOES, semCorrecao(await repo.lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []), d.correcao));
+    return true;
   }
   const lista = await repo.lerAjuste<Memoria[]>(AJUSTE_MEMORIAS, []);
   await repo.gravarAjuste(AJUSTE_MEMORIAS, d.tipo === "lembrou" ? lista.filter((m) => m.id !== d.id) : [d.memoria, ...lista]);
+  return true;
 }

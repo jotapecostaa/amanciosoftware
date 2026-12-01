@@ -3,7 +3,7 @@
  * o que o sistema aprendeu, memória do Deca, categorias fora da relação e backup. Tudo fica neste computador.
  */
 import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, Trash2, TriangleAlert, Upload } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Botao } from "../../components/ui/Botao";
 import { CLASSE_ENTRADA, CampoTexto } from "../../components/ui/Campo";
 import { Chip } from "../../components/ui/Chip";
@@ -181,9 +181,11 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
+  const [ocupado, setOcupado] = useState<"exportando" | "importando" | null>(null);
 
   async function exportar() {
-    const blob = await exportarBackup();
+    setOcupado("exportando");
+    const blob = await exportarBackup().finally(() => setOcupado(null));
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -196,10 +198,10 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <Botao variante="secundario" Icone={Download} onClick={exportar}>
+        <Botao variante="secundario" Icone={Download} onClick={exportar} carregando={ocupado === "exportando"} disabled={ocupado !== null}>
           Exportar backup
         </Botao>
-        <Botao variante="secundario" Icone={Upload} onClick={() => entrada.current?.click()}>
+        <Botao variante="secundario" Icone={Upload} onClick={() => entrada.current?.click()} carregando={ocupado === "importando"} disabled={ocupado !== null}>
           Importar backup
         </Botao>
         <input
@@ -225,12 +227,16 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
           const f = arquivo;
           setArquivo(null);
           if (!f) return;
+          setOcupado("importando");
+          setAviso({ tipo: "ok", texto: "Importando… as páginas dos projetos são refeitas a partir dos PDFs e fotos. Pode levar alguns minutos; não feche a página." });
           try {
             const r = await importarBackup(f);
             aoImportar();
             setAviso({ tipo: "ok", texto: `Backup importado: ${r.projetos} projeto(s).` });
           } catch (e) {
             setAviso({ tipo: "erro", texto: e instanceof Error ? e.message : "Backup inválido." });
+          } finally {
+            setOcupado(null);
           }
         }}
       >
@@ -312,7 +318,8 @@ export function Ajustes() {
     correcoes: await lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []),
   }), []);
   // Os editores guardam o próprio estado; depois de importar um backup, a chave
-  // "versao" muda e eles recomeçam com os dados novos.
+  // "versao" muda e eles recomeçam com os dados novos. O Backup fica fora dela,
+  // senão a mensagem "Backup importado" sumia junto.
   const [versao, setVersao] = useState(0);
   const valores = dados;
 
@@ -323,25 +330,27 @@ export function Ajustes() {
       {!valores ? (
         <div className="mt-8 h-64 animate-pulse rounded-cartao bg-superficie-2" aria-label="Carregando" />
       ) : (
-        <div className="mt-10" key={versao}>
-          <Secao titulo="Gemini" texto="IA grátis do Google que lê os projetos.">
-            <SecaoGemini chaveInicial={valores.chave} modeloInicial={valores.modelo} />
-          </Secao>
-          <Secao titulo="Linha Suprema" texto="Curvas do catálogo técnico da Suprema (largura × altura por pressão de vento). Fonte não oficial só mostra “avaliar”.">
-            <EditorRegras inicial={valores.suprema} />
-          </Secao>
-          <Secao titulo="Alturas padrão e medidas típicas" texto="A largura sai da escala da planta (IA ou régua) e a altura vem daqui. As faixas só entram quando o projeto não dá nenhuma base. Valores de partida: ajuste ao padrão da Amancio.">
-            <EditorMedidas inicial={valores.medidas} />
-          </Secao>
-          <Secao titulo="O que o sistema aprendeu" texto="Correções suas de modelo e tipo. Entram nas próximas análises para a IA seguir o jeito da Amancio.">
-            <SecaoAprendizado inicial={valores.correcoes} />
-          </Secao>
-          <Secao titulo="Memória do Deca" texto="O que você contou ao Deca. Hábito geral vale como referência em todo projeto; nota de um projeto vale só nele. O que o projeto mostra sempre vence.">
-            <SecaoMemoria />
-          </Secao>
-          <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">
-            <SecaoCategorias inicial={valores.categorias} />
-          </Secao>
+        <div className="mt-10">
+          <Fragment key={versao}>
+            <Secao titulo="Gemini" texto="IA grátis do Google que lê os projetos.">
+              <SecaoGemini chaveInicial={valores.chave} modeloInicial={valores.modelo} />
+            </Secao>
+            <Secao titulo="Linha Suprema" texto="Curvas do catálogo técnico da Suprema (largura × altura por pressão de vento). Fonte não oficial só mostra “avaliar”.">
+              <EditorRegras inicial={valores.suprema} />
+            </Secao>
+            <Secao titulo="Alturas padrão e medidas típicas" texto="A largura sai da escala da planta (IA ou régua) e a altura vem daqui. As faixas só entram quando o projeto não dá nenhuma base. Valores de partida: ajuste ao padrão da Amancio.">
+              <EditorMedidas inicial={valores.medidas} />
+            </Secao>
+            <Secao titulo="O que o sistema aprendeu" texto="Correções suas de modelo e tipo. Entram nas próximas análises para a IA seguir o jeito da Amancio.">
+              <SecaoAprendizado inicial={valores.correcoes} />
+            </Secao>
+            <Secao titulo="Memória do Deca" texto="O que você contou ao Deca. Hábito geral vale como referência em todo projeto; nota de um projeto vale só nele. O que o projeto mostra sempre vence.">
+              <SecaoMemoria />
+            </Secao>
+            <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">
+              <SecaoCategorias inicial={valores.categorias} />
+            </Secao>
+          </Fragment>
           <Secao titulo="Backup" texto="Projetos, revisões e ajustes num arquivo. A chave não vai junto.">
             <SecaoBackup aoImportar={() => setVersao((v) => v + 1)} />
           </Secao>

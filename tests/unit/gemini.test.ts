@@ -62,10 +62,25 @@ describe("criarAnalisadorGemini", () => {
     await ia.extrair(entrada, bloco);
     expect(upload).toHaveBeenCalledTimes(1);
 
-    const pedido = generateContent.mock.calls[0]![0];
+    await ia.mapear(entrada);
+    const pedido = generateContent.mock.calls[2]![0];
     const partes = pedido.contents.parts as { fileData?: { fileUri: string }; inlineData?: { mimeType: string } }[];
     expect(partes.some((p) => p.fileData?.fileUri === "https://gemini/files/1")).toBe(true);
     expect(partes.some((p) => p.inlineData?.mimeType === "image/webp")).toBe(true);
+  });
+
+  it("na leitura de um bloco vão só os arquivos das páginas dele (e do quadro), não o projeto inteiro", async () => {
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "m" });
+    type Parte = { fileData?: unknown; inlineData?: unknown };
+    await ia.extrair(entrada, bloco); // só páginas do PDF
+    const soPdf = generateContent.mock.calls[0]![0].contents.parts as Parte[];
+    expect(soPdf.some((p) => p.fileData)).toBe(true);
+    expect(soPdf.some((p) => p.inlineData)).toBe(false);
+
+    await ia.extrair(entrada, { id: "f", paginas: [{ arquivoId: "foto1", pagina: 1 }], contexto: [{ arquivoId: "pdf1", pagina: 1 }] });
+    const comQuadro = generateContent.mock.calls[1]![0].contents.parts as Parte[];
+    expect(comQuadro.some((p) => p.inlineData)).toBe(true);
+    expect(comQuadro.some((p) => p.fileData)).toBe(true); // o quadro de esquadrias vai junto
   });
 
   it("pede resposta em JSON com o formato fixo, sem a chave $schema", async () => {

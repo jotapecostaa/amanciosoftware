@@ -82,8 +82,10 @@ export function Novo() {
     if (!cliente.trim() || !prontos) return;
     setSalvando(true);
     setErroSalvar(undefined);
+    let projetoId: string | undefined;
     try {
       const projeto = await repo.criarProjeto({ cliente, numeroOrcamento: numero });
+      projetoId = projeto.id;
       for (const a of validos) {
         const salvo = await repo.salvarArquivo(projeto.id, { nome: a.arquivo.name, mime: a.tipo, blob: a.arquivo, paginas: a.paginas.length });
         await repo.salvarPaginas(salvo.id, a.paginas);
@@ -91,6 +93,8 @@ export function Novo() {
       navegar(`/projeto/${projeto.id}/analise${local.search}`);
     } catch (erro) {
       console.error(erro);
+      // Não deixa projeto pela metade na lista (faltando arquivo ou página).
+      if (projetoId) await repo.excluirProjeto(projetoId).catch(() => {});
       setSalvando(false);
       setErroSalvar("Não foi possível salvar o projeto neste navegador. Libere espaço no computador e tente de novo.");
     }

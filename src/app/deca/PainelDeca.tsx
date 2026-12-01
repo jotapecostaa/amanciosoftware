@@ -60,7 +60,8 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
   const { search } = useLocation();
   const tituloId = useId();
   const campoId = useId();
-  const mensagens = useConsulta(lerConversa, []) ?? [];
+  // Cada projeto tem a sua conversa; sem projeto aberto, a conversa geral.
+  const mensagens = useConsulta(() => lerConversa(projetoId), [projetoId]) ?? [];
   const temChave = useConsulta(async () => modoDemonstracao(search) || !!(await lerAjuste<string>(AJUSTE_CHAVE, "")).trim(), [search]);
 
   const [texto, setTexto] = useState("");
@@ -101,7 +102,7 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
     const limpo = pergunta.trim();
     if (!limpo || pensando) return;
     setTexto("");
-    await registrarPergunta(limpo);
+    await registrarPergunta(limpo, projetoId);
     await pedirResposta();
   }
 
@@ -120,12 +121,15 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
   async function desfazerAcao(msgId: string, i: number) {
     const d = desfazeres[msgId]?.[i];
     if (!d) return;
-    await desfazer(d);
+    if (!(await desfazer(d))) {
+      setErro("Esse item foi apagado; não há o que desfazer.");
+      return;
+    }
     setDesfeitos((s) => new Set(s).add(`${msgId}:${i}`));
   }
 
   async function novaConversa() {
-    await limparConversa();
+    await limparConversa(projetoId);
     setDesfazeres({});
     setDesfeitos(new Set());
     setErro(null);

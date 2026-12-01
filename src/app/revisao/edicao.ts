@@ -18,7 +18,7 @@ export type CampoEditavel = (typeof CAMPOS_COM_SELO)[number];
 
 type ValorDe<K extends CampoEditavel> = Esquadria[K] extends Campo<infer T> ? T : never;
 
-function reavaliar(e: Esquadria, suprema: ConfigSuprema): Esquadria {
+export function reavaliar(e: Esquadria, suprema: ConfigSuprema): Esquadria {
   return { ...e, suprema: avaliarSuprema(e, suprema.regras, suprema.pressao), editadoPorPessoa: true };
 }
 

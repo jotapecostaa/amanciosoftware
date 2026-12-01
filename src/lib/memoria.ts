@@ -13,7 +13,12 @@
 import { normalizar } from "./regras/texto";
 
 export const AJUSTE_MEMORIAS = "deca.memorias";
+/** Limite por escala: até 100 hábitos gerais e até 100 notas em cada projeto. */
 const LIMITE = 100;
+
+/** Conversa com o Deca: uma por projeto (cada projeto é um projeto) e uma geral, sem projeto aberto. */
+export const AJUSTE_CONVERSA = "deca.conversa";
+export const chaveConversa = (projetoId: string | null) => (projetoId ? `${AJUSTE_CONVERSA}.${projetoId}` : AJUSTE_CONVERSA);
 
 export interface Memoria {
   id: string;
@@ -34,11 +39,18 @@ export function novaMemoria(texto: string, projetoId: string | null): Memoria {
   return { id: crypto.randomUUID().slice(0, 8), texto: texto.trim(), projetoId, data: hojeLocal() };
 }
 
-/** Põe a memória na frente, sem repetir o mesmo texto na mesma escala. */
+/**
+ * Põe a memória na frente, sem repetir o mesmo texto na mesma escala. O limite vale
+ * por escala: notas de um projeto nunca empurram para fora os hábitos gerais.
+ */
 export function acrescentarMemoria(lista: Memoria[], m: Memoria): Memoria[] {
   const igual = (x: Memoria) => x.projetoId === m.projetoId && normalizar(x.texto) === normalizar(m.texto);
-  return [m, ...lista.filter((x) => !igual(x))].slice(0, LIMITE);
+  let naEscala = 0;
+  return [m, ...lista.filter((x) => !igual(x))].filter((x) => x.projetoId !== m.projetoId || ++naEscala <= LIMITE);
 }
+
+/** Projeto excluído: as notas dele saem (as gerais e as de outros projetos ficam). */
+export const semOProjeto = (lista: Memoria[], projetoId: string) => lista.filter((m) => m.projetoId !== projetoId);
 
 /** As que valem num projeto: as gerais e as dele (sem projeto aberto, só as gerais). */
 export const memoriasQueValem = (lista: Memoria[], projetoId: string | null) =>

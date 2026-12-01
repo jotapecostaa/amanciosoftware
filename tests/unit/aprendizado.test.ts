@@ -2,7 +2,7 @@
  * Aprendizado com as correções da revisão: o que a IA leu × o que a Amancio corrigiu.
  */
 import { describe, expect, it } from "vitest";
-import { acrescentarCorrecao, novaCorrecao, textoDasCorrecoes } from "../../src/lib/aprendizado";
+import { acrescentarCorrecao, novaCorrecao, semCorrecao, textoDasCorrecoes } from "../../src/lib/aprendizado";
 import { campoOk, esquadria } from "./fabrica";
 
 describe("novaCorrecao", () => {
@@ -39,4 +39,12 @@ describe("textoDasCorrecoes", () => {
     expect(t).toContain('"MAXIM-AR 01 FOLHA | FIXO INFERIOR"');
   });
   it("sem correções: vazio", () => expect(textoDasCorrecoes([])).toBe(""));
+});
+
+describe("semCorrecao", () => {
+  it("tira a correção desfeita (mesmo campo, lido e correto) e deixa as outras", () => {
+    const a = { campo: "modelo" as const, lido: "X", correto: "Y", tipo: null, data: "2026-12-01" };
+    const b = { ...a, correto: "Z" };
+    expect(semCorrecao([a, b], { ...a, data: "2026-11-30" })).toEqual([b]);
+  });
 });

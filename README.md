@@ -60,11 +60,12 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
 11. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
    **Imprimir** (o mesmo arquivo) e **Baixar planilha** (CSV que abre no Excel).
 12. **Deca, o assistente** (botão no topo, com o mascote): conversa sobre o sistema e o
-   projeto aberto, muda itens quando você pede (cada mudança com **Desfazer**) e guarda o
+   projeto aberto, muda itens quando você pede (cada mudança com **Desfazer**, que volta só o
+   que ele mudou) e guarda o
    que você conta na **memória**: hábito geral da Amancio ou nota de um projeto só. A memória
    entra também na leitura dos PDFs, como referência: o que o projeto mostra sempre vence.
-   Usa a mesma chave grátis do Gemini (1 consulta por mensagem); conversa e memória ficam no
-   computador e vão no backup (Ajustes → Memória do Deca).
+   Cada projeto tem a sua conversa. Usa a mesma chave grátis do Gemini (1 consulta por
+   mensagem); conversa e memória ficam no computador e vão no backup (Ajustes → Memória do Deca).
 13. **Cota grátis de hoje**: quantas consultas ao Gemini foram feitas hoje, por modelo, e
    quando renova (meia-noite do Pacífico, 04:00 ou 05:00 de Brasília). O Google não informa
    quanto resta; o limite do dia aparece quando o próprio Google avisa, ou você digita o
@@ -182,6 +183,8 @@ npm run deploy         # confere tudo (lint, tipos, testes, build) e publica dis
 - `public/_headers` já deixa o site fora do Google (`noindex`) e com cache longo nos arquivos.
   Sem `404.html`, o Pages entrega o app em qualquer endereço (recarregar uma tela funciona).
 - **Os dados ficam no navegador de cada computador.** Ao trocar de PC, use **Ajustes → Backup**.
+  O backup leva os PDFs e fotos originais; a imagem de cada página é refeita na importação
+  (o arquivo fica bem menor, e importar demora um pouco mais).
 
 ## Estrutura do código
 

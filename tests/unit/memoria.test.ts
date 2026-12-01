@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { instrucaoExtracao } from "../../src/lib/analise/instrucoes";
-import { acrescentarMemoria, dataCurta, memoriasQueValem, novaMemoria, textoDasMemorias } from "../../src/lib/memoria";
+import { acrescentarMemoria, chaveConversa, dataCurta, memoriasQueValem, novaMemoria, semOProjeto, textoDasMemorias } from "../../src/lib/memoria";
 
 describe("memória", () => {
   it("não repete o mesmo texto na mesma escala (ignora maiúsculas e acentos)", () => {
@@ -12,6 +12,23 @@ describe("memória", () => {
     expect(lista).toHaveLength(1);
     lista = acrescentarMemoria(lista, novaMemoria("Janela de banheiro é maxim-ar", "p1"));
     expect(lista).toHaveLength(2);
+  });
+
+  it("notas de projeto não empurram para fora os hábitos gerais (limite por escala)", () => {
+    let lista = acrescentarMemoria([], novaMemoria("hábito antigo", null));
+    for (let i = 0; i < 120; i++) lista = acrescentarMemoria(lista, novaMemoria(`nota ${i}`, "p1"));
+    expect(lista.some((m) => m.texto === "hábito antigo")).toBe(true);
+    expect(lista.filter((m) => m.projetoId === "p1")).toHaveLength(100);
+  });
+
+  it("projeto excluído: as notas dele saem, as gerais e as de outros ficam", () => {
+    const lista = [novaMemoria("geral", null), novaMemoria("do p1", "p1"), novaMemoria("do p2", "p2")];
+    expect(semOProjeto(lista, "p1").map((m) => m.texto)).toEqual(["geral", "do p2"]);
+  });
+
+  it("cada projeto tem a sua conversa com o Deca; sem projeto aberto, a conversa geral", () => {
+    expect(chaveConversa(null)).toBe("deca.conversa");
+    expect(chaveConversa("p1")).toBe("deca.conversa.p1");
   });
 
   it("data mostrada sem pular para o dia anterior no fuso de Joinville", () => {

@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { criarProjetoDemonstracao } from "./ajudantes";
 
 test("gera a relação, baixa o PDF com nome certo e abre a impressão", async ({ page }) => {
+  test.setTimeout(90_000); // cria o projeto, gera o PDF, abre o PDF para contar as imagens e imprime
   await criarProjetoDemonstracao(page);
   await page.getByRole("link", { name: "Gerar relação" }).click();
   await expect(page).toHaveURL(/\/relacao/);
