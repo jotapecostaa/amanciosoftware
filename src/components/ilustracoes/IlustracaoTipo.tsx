@@ -72,12 +72,21 @@ const DESENHOS: Record<Tipo, ReactNode> = {
   ),
 };
 
-export function IlustracaoTipo({ tipo, className = "" }: { tipo: Tipo; className?: string }) {
+interface IlustracaoProps {
+  tipo: Tipo;
+  className?: string;
+  /** true quando o texto ao lado já diz o que é (ex.: linha da lista). */
+  decorativa?: boolean;
+}
+
+export function IlustracaoTipo({ tipo, className = "", decorativa = false }: IlustracaoProps) {
+  const acessivel = decorativa
+    ? ({ "aria-hidden": true } as const)
+    : ({ role: "img", "aria-label": `${ROTULO_TIPO[tipo]} — imagem ilustrativa` } as const);
   return (
     <svg
       viewBox="0 0 120 100"
-      role="img"
-      aria-label={`${ROTULO_TIPO[tipo]} — imagem ilustrativa`}
+      {...acessivel}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

@@ -14,7 +14,8 @@ import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
 import { normalizarEsquadria } from "../dominio/consistencia";
 import { esquadriaIaSchema } from "../dominio/esquemas";
-import { CAMPOS_COM_SELO, type Caixa, type Esquadria, type Tipo } from "../dominio/tipos";
+import { itemVazio } from "../dominio/itemVazio";
+import type { Caixa, Esquadria, Tipo } from "../dominio/tipos";
 import { banco, type ProgressoSalvo } from "../db/banco";
 import * as repo from "../db/repositorio";
 import { recortar as recortarReal } from "../pdf/recortar";
@@ -66,18 +67,8 @@ export function montarBlocos(mapa: MapaProjeto, tamanho: number): Bloco[] {
 
 /** Item de aviso quando a IA não conseguiu ler um bloco de páginas. */
 function itemAviso(projetoId: string, bloco: Bloco, motivo: string): Esquadria {
-  const vazio = { valor: null, status: "conferir" as const, base: motivo };
-  return {
-    id: crypto.randomUUID(),
-    projetoId,
-    ...(Object.fromEntries(CAMPOS_COM_SELO.map((c) => [c, vazio])) as Pick<Esquadria, (typeof CAMPOS_COM_SELO)[number]>),
-    codigo: { ...vazio, origem: { arquivoId: bloco.paginas[0]!.arquivoId, pagina: bloco.paginas[0]!.pagina } },
-    suprema: { resultado: "avaliar", nota: "Sem dados." },
-    imagem: { tipo: "ilustrativa" },
-    observacoesWVetro: "",
-    incluido: true,
-    editadoPorPessoa: false,
-  };
+  const primeira = bloco.paginas[0]!;
+  return itemVazio(projetoId, motivo, { arquivoId: primeira.arquivoId, pagina: primeira.pagina });
 }
 
 /** Monta o que a IA recebe: arquivos originais + páginas renderizadas. */

@@ -27,6 +27,8 @@
   --c-conferir: #b42318;
   --c-conferir-fundo: #feeceb;
   --c-veu: rgb(245 247 247 / 0.86);
+  /* Desenhos e páginas ficam sobre papel branco nos dois temas: traço sempre marinho. */
+  --c-tinta: #001c51;
   --sombra-cartao: 0 1px 2px rgb(0 28 81 / 0.06), 0 8px 24px -12px rgb(0 28 81 / 0.18);
 }
 
@@ -49,6 +51,7 @@
   --c-conferir: #ff8f84;
   --c-conferir-fundo: #2c1615;
   --c-veu: rgb(10 16 19 / 0.82);
+  --c-tinta: #001c51;
   --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
 }
 
@@ -70,6 +73,7 @@
   --color-conferir: var(--c-conferir);
   --color-conferir-fundo: var(--c-conferir-fundo);
   --color-veu: var(--c-veu);
+  --color-tinta: var(--c-tinta);
   --shadow-cartao: var(--sombra-cartao);
 
   --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
