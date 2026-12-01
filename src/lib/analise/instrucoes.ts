@@ -5,7 +5,19 @@
  * afirma o que não está escrito: na dúvida, "conferir" com o motivo.
  * Texto ajustável nos testes com projetos reais (spec §17).
  */
+import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { ROTULO_TIPO } from "../dominio/tipos";
+import { mm } from "../formatos";
+import type { MedidaTipica } from "../regras/estimativa";
 import type { ArquivoEntrada, Bloco, RefPagina } from "./analisador";
+
+const faixa = ([a, b]: [number, number]) => (a === b ? mm(a) : `${mm(a)}–${mm(b)}`);
+
+/** "Janela (quarto): 1.200–1.500 × 1.000–1.200 mm", uma por linha. */
+const listaMedidas = (medidas: MedidaTipica[]) =>
+  medidas
+    .map((m) => `   - ${ROTULO_TIPO[m.tipo]}${m.ambiente ? ` (${m.ambiente})` : ""}: ${faixa(m.largura)} × ${faixa(m.altura)} mm`)
+    .join("\n");
 
 const listaArquivos = (arquivos: ArquivoEntrada[]) =>
   arquivos.map((a) => `- arquivoId "${a.id}": ${a.nome}`).join("\n");
@@ -27,7 +39,7 @@ Classifique CADA página de cada arquivo (foto = 1 página):
 Páginas começam em 1. Use exatamente os arquivoId acima.`;
 }
 
-export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco): string {
+export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco, medidas: MedidaTipica[] = MEDIDAS_TIPICAS): string {
   const contexto = bloco.contexto.length
     ? `\nUse também como CONSULTA (sem listar itens só por estarem nelas): ${listaPaginas(bloco.contexto)}.`
     : "";
@@ -48,7 +60,8 @@ REGRAS — siga todas:
    - "conferir" quando não há informação ou há contradição; valor null e o motivo em base.
 3. Medidas SEMPRE em milímetros (1,20 m = 1200; 120 cm = 1200). Em referencia diga se é do "vao" ou da "esquadria"; se o projeto não disser, "nao_informado".
 4. Medida faltando — estime nesta ordem e pare no primeiro nível possível:
-   a) cota escrita em outra página; b) escala da planta e cotas do ambiente; c) proporção com paredes e outras esquadrias de medida conhecida; d) medida típica do tipo e ambiente (ex.: janela de quarto 1200–1500 × 1000–1200 mm; maxim-ar de banheiro 600–800 × 600–800 mm; porta de giro interna 700–900 × 2100 mm; porta de correr de sala 2000–3000 × 2100–2200 mm).
+   a) cota escrita em outra página; b) escala da planta e cotas do ambiente; c) proporção com paredes e outras esquadrias de medida conhecida; d) medida típica do tipo e ambiente (tabela da Amancio, largura × altura):
+${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
 5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").
 6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro. modelo: descrição curta (ex.: "janela de correr 2 folhas", "maxim-ar 1 folha").

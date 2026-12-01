@@ -1,0 +1,244 @@
+/**
+ * Ajustes: chave e modelo do Gemini, regras da linha Suprema, medidas típicas,
+ * categorias fora da relação por padrão e backup. Tudo fica neste computador.
+ */
+import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, TriangleAlert, Upload } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { Botao } from "../../components/ui/Botao";
+import { CampoTexto } from "../../components/ui/Campo";
+import { Chip } from "../../components/ui/Chip";
+import { DialogoConfirmar } from "../../components/ui/Dialogo";
+import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
+import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
+import { MODELO_PADRAO, testarChaveGemini } from "../../lib/analise/gemini";
+import { exportarBackup, importarBackup } from "../../lib/db/backup";
+import { gravarAjuste, lerAjuste } from "../../lib/db/repositorio";
+import { useConsulta } from "../../lib/db/useConsulta";
+import { ROTULO_TIPO, TIPOS, type Tipo } from "../../lib/dominio/tipos";
+import type { MedidaTipica } from "../../lib/regras/estimativa";
+import type { RegraSuprema } from "../../lib/regras/suprema";
+import { AJUSTE_CHAVE, AJUSTE_MODELO } from "../analise/obterAnalisador";
+import { EditorMedidas } from "./EditorMedidas";
+import { EditorRegras } from "./EditorRegras";
+
+type Aviso = { tipo: "ok" | "erro"; texto: string } | null;
+
+function Secao({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-5 border-t border-linha py-8 first:border-t-0 first:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+      <div>
+        <h2 className="text-lg font-semibold">{titulo}</h2>
+        <p className="mt-1 text-sm text-suave">{texto}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+function Mensagem({ aviso }: { aviso: Aviso }) {
+  if (!aviso) return null;
+  const Icone = aviso.tipo === "ok" ? CircleCheck : TriangleAlert;
+  return (
+    <p role="status" className={`flex items-start gap-2 text-sm font-medium ${aviso.tipo === "ok" ? "text-confirmado" : "text-conferir"}`}>
+      <Icone className="mt-0.5 size-4 shrink-0" aria-hidden />
+      {aviso.texto}
+    </p>
+  );
+}
+
+function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; modeloInicial: string }) {
+  const [chave, setChave] = useState(chaveInicial);
+  const [modelo, setModelo] = useState(modeloInicial);
+  const [visivel, setVisivel] = useState(false);
+  const [testando, setTestando] = useState(false);
+  const [aviso, setAviso] = useState<Aviso>(null);
+
+  async function salvar() {
+    await gravarAjuste(AJUSTE_CHAVE, chave.trim());
+    await gravarAjuste(AJUSTE_MODELO, modelo.trim() || MODELO_PADRAO);
+    setAviso({ tipo: "ok", texto: "Chave salva neste computador." });
+  }
+
+  async function testar() {
+    setTestando(true);
+    const r = await testarChaveGemini(chave.trim(), modelo.trim() || MODELO_PADRAO);
+    setTestando(false);
+    setAviso(r.ok ? { tipo: "ok", texto: "Chave e modelo funcionando." } : { tipo: "erro", texto: r.motivo });
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="relative">
+        <CampoTexto
+          rotulo="Chave do Gemini"
+          type={visivel ? "text" : "password"}
+          value={chave}
+          onChange={(e) => setChave(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          className="[&_input]:pr-12"
+        />
+        <button
+          type="button"
+          onClick={() => setVisivel((v) => !v)}
+          aria-label={visivel ? "Esconder chave" : "Mostrar chave"}
+          className="absolute right-1 bottom-0 grid size-11 place-items-center rounded-full text-suave hover:text-texto"
+        >
+          {visivel ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+        </button>
+      </div>
+      <CampoTexto rotulo="Modelo" value={modelo} onChange={(e) => setModelo(e.target.value)} ajuda={`Padrão: ${MODELO_PADRAO}. Use um modelo Flash grátis que aparece no AI Studio.`} spellCheck={false} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Botao Icone={KeyRound} onClick={salvar} disabled={!chave.trim()}>
+          Salvar chave
+        </Botao>
+        <Botao variante="secundario" onClick={testar} carregando={testando} disabled={!chave.trim()}>
+          Testar chave
+        </Botao>
+        <a
+          href="https://aistudio.google.com/apikey"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-destaque underline decoration-1 underline-offset-4 hover:decoration-2"
+        >
+          Criar chave grátis <ExternalLink className="size-3.5" aria-hidden />
+        </a>
+      </div>
+      <Mensagem aviso={aviso} />
+      <p className="rounded-xl bg-superficie-2 px-4 py-3 text-sm text-suave">
+        No plano grátis, o Google pode usar o conteúdo enviado para melhorar os produtos dele. A chave fica só neste navegador e não vai no backup.
+      </p>
+    </div>
+  );
+}
+
+function SecaoCategorias({ inicial }: { inicial: Tipo[] }) {
+  const [excluidas, setExcluidas] = useState(new Set(inicial));
+  return (
+    <div className="flex flex-wrap gap-2">
+      {TIPOS.map((t) => (
+        <Chip
+          key={t}
+          ativo={!excluidas.has(t)}
+          aoAlternar={() => {
+            const nova = new Set(excluidas);
+            if (nova.has(t)) nova.delete(t);
+            else nova.add(t);
+            setExcluidas(nova);
+            void gravarAjuste("categorias.excluidas", [...nova]);
+          }}
+        >
+          {ROTULO_TIPO[t]}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
+  const entrada = useRef<HTMLInputElement>(null);
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [aviso, setAviso] = useState<Aviso>(null);
+
+  async function exportar() {
+    const blob = await exportarBackup();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `amancio-scan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setAviso({ tipo: "ok", texto: "Backup exportado. Guarde o arquivo em lugar seguro." });
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Botao variante="secundario" Icone={Download} onClick={exportar}>
+          Exportar backup
+        </Botao>
+        <Botao variante="secundario" Icone={Upload} onClick={() => entrada.current?.click()}>
+          Importar backup
+        </Botao>
+        <input
+          ref={entrada}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Arquivo de backup"
+          onChange={(e) => {
+            setArquivo(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <Mensagem aviso={aviso} />
+      <DialogoConfirmar
+        aberto={arquivo !== null}
+        titulo="Importar este backup?"
+        rotuloConfirmar="Substituir dados"
+        aoFechar={() => setArquivo(null)}
+        aoConfirmar={async () => {
+          const f = arquivo;
+          setArquivo(null);
+          if (!f) return;
+          try {
+            const r = await importarBackup(f);
+            aoImportar();
+            setAviso({ tipo: "ok", texto: `Backup importado: ${r.projetos} projeto(s).` });
+          } catch (e) {
+            setAviso({ tipo: "erro", texto: e instanceof Error ? e.message : "Backup inválido." });
+          }
+        }}
+      >
+        Os projetos e ajustes deste computador serão trocados pelos do arquivo. A chave do Gemini continua.
+      </DialogoConfirmar>
+    </div>
+  );
+}
+
+export function Ajustes() {
+  const dados = useConsulta(async () => ({
+    chave: await lerAjuste(AJUSTE_CHAVE, ""),
+    modelo: await lerAjuste(AJUSTE_MODELO, MODELO_PADRAO),
+    regras: await lerAjuste<RegraSuprema[]>("regras.suprema", REGRAS_SUPREMA),
+    medidas: await lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
+    categorias: await lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS),
+  }), []);
+  // Os editores guardam o próprio estado; depois de importar um backup, a chave
+  // "versao" muda e eles recomeçam com os dados novos.
+  const [versao, setVersao] = useState(0);
+  const valores = dados;
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <h1 className="text-3xl font-medium tracking-tight">Ajustes</h1>
+      <p className="mt-2 text-suave">Tudo fica salvo neste computador.</p>
+      {!valores ? (
+        <div className="mt-8 h-64 animate-pulse rounded-cartao bg-superficie-2" aria-label="Carregando" />
+      ) : (
+        <div className="mt-10" key={versao}>
+          <Secao titulo="Gemini" texto="IA grátis do Google que lê os projetos.">
+            <SecaoGemini chaveInicial={valores.chave} modeloInicial={valores.modelo} />
+          </Secao>
+          <Secao titulo="Linha Suprema" texto="Limites com fonte. Fonte não confiável deixa o resultado em “avaliar”.">
+            <EditorRegras inicial={valores.regras} />
+          </Secao>
+          <Secao titulo="Medidas típicas" texto="Só para estimativa grosseira, quando o projeto não dá nenhuma base.">
+            <EditorMedidas inicial={valores.medidas} />
+          </Secao>
+          <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">
+            <SecaoCategorias inicial={valores.categorias} />
+          </Secao>
+          <Secao titulo="Backup" texto="Projetos, revisões e ajustes num arquivo. A chave não vai junto.">
+            <SecaoBackup aoImportar={() => setVersao((v) => v + 1)} />
+          </Secao>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export { Ajustes as Component };

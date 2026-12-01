@@ -43,6 +43,21 @@ const lerJson = (texto: string | undefined): unknown => {
   }
 };
 
+/**
+ * Confere chave e modelo sem gastar cota de geração (consulta o modelo).
+ */
+export async function testarChaveGemini(chave: string, modelo: string): Promise<{ ok: true } | { ok: false; motivo: string }> {
+  try {
+    await new GoogleGenAI({ apiKey: chave }).models.get({ model: modelo });
+    return { ok: true };
+  } catch (erro) {
+    const status = (erro as { status?: number }).status;
+    if (status === 404) return { ok: false, motivo: `Modelo "${modelo}" não encontrado. Confira o nome no Google AI Studio.` };
+    if (status === 400 || status === 401 || status === 403) return { ok: false, motivo: "O Google recusou a chave. Copie a chave de novo no AI Studio." };
+    return { ok: false, motivo: "Sem resposta do Google. Verifique a internet e tente de novo." };
+  }
+}
+
 export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   const ai = new GoogleGenAI({ apiKey: config.chave });
   const espera = config.esperaArquivoMs ?? 2000;
@@ -104,7 +119,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     },
 
     async extrair(entrada, bloco, sinal) {
-      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco), extracaoSchema, sinal);
+      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas), extracaoSchema, sinal);
     },
 
     async localizar(pagina: PaginaEntrada, codigos, sinal) {

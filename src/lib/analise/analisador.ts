@@ -9,6 +9,7 @@
  * executar.ts, com os esquemas de respostas.ts, num lugar só.
  */
 import type { Caixa } from "../dominio/tipos";
+import type { MedidaTipica } from "../regras/estimativa";
 
 export type EtapaAnalise = "mapa" | "extracao" | "imagens" | "regras";
 
@@ -36,6 +37,8 @@ export interface PaginaEntrada {
 export interface EntradaAnalise {
   arquivos: ArquivoEntrada[];
   paginas: PaginaEntrada[];
+  /** Tabela de medidas típicas dos Ajustes (estimativa grosseira). */
+  medidasTipicas?: MedidaTipica[];
 }
 
 export interface RefPagina {

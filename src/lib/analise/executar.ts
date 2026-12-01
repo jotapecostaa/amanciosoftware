@@ -11,7 +11,9 @@
  * refeita uma vez; se falhar de novo, aquelas páginas viram um aviso "conferir".
  */
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
+import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
+import type { MedidaTipica } from "../regras/estimativa";
 import { normalizarEsquadria } from "../dominio/consistencia";
 import { esquadriaIaSchema } from "../dominio/esquemas";
 import { itemVazio } from "../dominio/itemVazio";
@@ -78,6 +80,7 @@ async function montarEntrada(projetoId: string): Promise<EntradaAnalise> {
   return {
     arquivos: arquivos.map(({ id, nome, mime, blob }) => ({ id, nome, mime, blob })),
     paginas: paginas.map(({ arquivoId, numero, imagem }) => ({ arquivoId, numero, imagem })),
+    medidasTipicas: await repo.lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
   };
 }
 

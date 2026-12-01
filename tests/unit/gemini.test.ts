@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const upload = vi.fn();
 const get = vi.fn();
 const generateContent = vi.fn();
+const getModelo = vi.fn();
 
 vi.mock("@google/genai", async (original) => {
   const real = await original<typeof import("@google/genai")>();
@@ -15,12 +16,12 @@ vi.mock("@google/genai", async (original) => {
     ...real,
     GoogleGenAI: class {
       files = { upload, get };
-      models = { generateContent };
+      models = { generateContent, get: getModelo };
     },
   };
 });
 
-const { criarAnalisadorGemini } = await import("../../src/lib/analise/gemini");
+const { criarAnalisadorGemini, testarChaveGemini } = await import("../../src/lib/analise/gemini");
 
 const entrada = {
   arquivos: [
@@ -81,5 +82,25 @@ describe("criarAnalisadorGemini", () => {
     generateContent.mockResolvedValue({ text: "desculpe, não consegui" });
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "m" });
     expect(await ia.extrair(entrada, bloco)).toBeNull();
+  });
+});
+
+describe("testarChaveGemini", () => {
+  it("chave e modelo válidos: ok", async () => {
+    getModelo.mockResolvedValue({ name: "models/m" });
+    expect(await testarChaveGemini("k", "m")).toEqual({ ok: true });
+  });
+
+  it("chave recusada: explica o motivo", async () => {
+    getModelo.mockRejectedValue(Object.assign(new Error("API key not valid"), { status: 400 }));
+    const r = await testarChaveGemini("k", "m");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.motivo).toMatch(/chave/i);
+  });
+
+  it("modelo inexistente: diz que o modelo não foi achado", async () => {
+    getModelo.mockRejectedValue(Object.assign(new Error("not found"), { status: 404 }));
+    const r = await testarChaveGemini("k", "modelo-errado");
+    if (!r.ok) expect(r.motivo).toMatch(/modelo/i);
   });
 });

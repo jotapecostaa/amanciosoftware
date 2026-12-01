@@ -17,7 +17,7 @@ export const rotas = createBrowserRouter([
       { path: "projeto/:id/analise", lazy: () => import("./analise/Analise") },
       { path: "projeto/:id/revisao", lazy: () => import("./revisao/Revisao") },
       { path: "projeto/:id/relacao", lazy: () => import("./relacao/Relacao") },
-      { path: "ajustes", element: <Provisoria titulo="Ajustes" /> },
+      { path: "ajustes", lazy: () => import("./ajustes/Ajustes") },
       { path: "*", element: <Provisoria titulo="Página não encontrada" /> },
     ],
   },
