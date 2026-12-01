@@ -14,7 +14,7 @@ import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent
 import type { z } from "zod";
 import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
 import { explicarErroGemini, type ErroGemini } from "./errosGemini";
-import type { Analisador, ArquivoEntrada, EntradaAnalise, PaginaEntrada } from "./analisador";
+import type { Analisador, ArquivoEntrada, EntradaAnalise } from "./analisador";
 import { instrucaoExtracao, instrucaoLocalizar, instrucaoMapa } from "./instrucoes";
 import { caixasSchema, extracaoSchema, mapaSchema, paraJsonSchema } from "./respostas";
 import type { RegistroUso } from "./usoGemini";
@@ -268,9 +268,15 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
       return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes, entrada.memorias), extracaoSchema, sinal);
     },
 
-    async localizar(pagina: PaginaEntrada, codigos, sinal) {
-      const imagem = createPartFromBase64(await paraBase64(pagina.imagem), pagina.imagem.type || "image/webp");
-      return pedir([imagem], instrucaoLocalizar(codigos), caixasSchema, sinal);
+    async localizar(lote, sinal) {
+      // Cada página vai rotulada ("Imagem 1", "Imagem 2"...) para a resposta dizer de qual é a caixa.
+      const partes = await Promise.all(
+        lote.map(async ({ pagina }, i): Promise<Part[]> => [
+          { text: `Imagem ${i + 1}` },
+          createPartFromBase64(await paraBase64(pagina.imagem), pagina.imagem.type || "image/webp"),
+        ]),
+      );
+      return pedir(partes.flat(), instrucaoLocalizar(lote.map((p) => p.codigos)), caixasSchema, sinal);
     },
   };
 }

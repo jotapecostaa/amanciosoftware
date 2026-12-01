@@ -86,10 +86,20 @@ describe("criarAnalisadorGemini", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it("devolve o JSON da resposta já convertido", async () => {
-    generateContent.mockResolvedValue({ text: '{"caixas":[{"codigo":"J01","caixa":[1,2,3,4]}]}' });
+  it("recorte: várias páginas numa consulta, cada imagem com o número e os códigos dela; devolve o JSON", async () => {
+    generateContent.mockResolvedValue({ text: '{"caixas":[{"imagem":2,"codigo":"P01","caixa":[1,2,3,4]}]}' });
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "m" });
-    expect(await ia.localizar(entrada.paginas[0]!, ["J01"])).toEqual({ caixas: [{ codigo: "J01", caixa: [1, 2, 3, 4] }] });
+    const lote = [
+      { pagina: entrada.paginas[0]!, codigos: ["J01", "J02"] },
+      { pagina: entrada.paginas[1]!, codigos: ["P01"] },
+    ];
+    expect(await ia.localizar(lote)).toEqual({ caixas: [{ imagem: 2, codigo: "P01", caixa: [1, 2, 3, 4] }] });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    const partes = generateContent.mock.calls[0]![0].contents.parts as { text?: string; inlineData?: unknown }[];
+    expect(partes.filter((p) => p.inlineData)).toHaveLength(2);
+    const textos = partes.flatMap((p) => p.text ?? []).join(" ");
+    expect(textos).toContain("Imagem 1: J01, J02");
+    expect(textos).toContain("Imagem 2: P01");
   });
 
   const cheio = () => Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}'), { status: 503 });

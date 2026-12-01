@@ -25,6 +25,7 @@ export const extracaoSoltaSchema = z.object({ itens: z.array(z.unknown()) });
 export const caixasSchema = z.object({
   caixas: z.array(
     z.object({
+      imagem: z.number().int().min(1).describe("número da imagem, na ordem enviada (1 = primeira)"),
       codigo: z.string(),
       caixa: z.array(z.number().min(0).max(1000)).min(4).max(4).describe("[ymin, xmin, ymax, xmax] de 0 a 1000"),
     }),

@@ -5,7 +5,7 @@
  */
 import type { EsquadriaIa } from "../dominio/esquemas";
 import type { Caixa } from "../dominio/tipos";
-import type { Analisador, Bloco, EntradaAnalise, PaginaEntrada } from "./analisador";
+import type { Analisador, Bloco, EntradaAnalise, PaginaParaRecorte } from "./analisador";
 import { LimiteDiarioError } from "./fila";
 
 export interface OpcoesSimulado {
@@ -55,13 +55,13 @@ export function criarAnalisadorSimulado(itens: EsquadriaIa[], opcoes: OpcoesSimu
       };
     },
 
-    async localizar(_pagina: PaginaEntrada, codigos: string[]) {
+    async localizar(lote: PaginaParaRecorte[]) {
       chamadas.localizar++;
       const mapa = opcoes.caixas;
       return {
-        caixas: codigos
-          .filter((c) => !mapa || c in mapa)
-          .map((codigo) => ({ codigo, caixa: mapa?.[codigo] ?? CAIXA_PADRAO })),
+        caixas: lote.flatMap(({ codigos }, i) =>
+          codigos.filter((c) => !mapa || c in mapa).map((codigo) => ({ imagem: i + 1, codigo, caixa: mapa?.[codigo] ?? CAIXA_PADRAO })),
+        ),
       };
     },
   };

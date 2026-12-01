@@ -69,8 +69,8 @@ export function criarAnalisadorDemonstracao(): Analisador {
       await atraso();
       return obter(entrada.arquivos[0]!.id).extrair(entrada, bloco);
     },
-    async localizar(pagina, codigos) {
-      return obter(pagina.arquivoId).localizar(pagina, codigos);
+    async localizar(lote) {
+      return obter(lote[0]!.pagina.arquivoId).localizar(lote);
     },
   };
 }

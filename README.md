@@ -85,6 +85,7 @@ flowchart LR
 
 - A leitura usa o **Gemini do Google, plano grátis**. Lê até 3 blocos ao mesmo tempo e
   salva cada um na hora: se o limite diário acabar, a análise continua no dia seguinte de onde parou.
+  O recorte dos desenhos junta até 5 páginas por consulta, para gastar menos da cota do dia.
 - Tudo fica **neste computador** (banco do navegador), com **backup** em arquivo.
 - A IA lê e extrai. Quem decide a linha Suprema é a **regra no código**, nunca a IA.
 

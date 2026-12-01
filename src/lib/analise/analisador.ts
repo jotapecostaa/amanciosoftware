@@ -59,7 +59,15 @@ export interface Bloco {
   contexto: RefPagina[];
 }
 
+/** Uma página do lote de recorte e os códigos que apontam para ela. */
+export interface PaginaParaRecorte {
+  pagina: PaginaEntrada;
+  codigos: string[];
+}
+
 export interface CaixaAchada {
+  /** Número da imagem no lote (1 = primeira página enviada). */
+  imagem: number;
   codigo: string;
   caixa: Caixa;
 }
@@ -69,6 +77,6 @@ export interface Analisador {
   mapear(entrada: EntradaAnalise, sinal?: AbortSignal): Promise<unknown>;
   /** Lê as esquadrias das páginas do bloco. Resposta: `{ itens: EsquadriaIa[] }`. */
   extrair(entrada: EntradaAnalise, bloco: Bloco, sinal?: AbortSignal): Promise<unknown>;
-  /** Acha o desenho de cada código na página. Resposta: `{ caixas: CaixaAchada[] }`. */
-  localizar(pagina: PaginaEntrada, codigos: string[], sinal?: AbortSignal): Promise<unknown>;
+  /** Acha o desenho de cada código em várias páginas numa consulta só. Resposta: `{ caixas: CaixaAchada[] }`. */
+  localizar(lote: PaginaParaRecorte[], sinal?: AbortSignal): Promise<unknown>;
 }

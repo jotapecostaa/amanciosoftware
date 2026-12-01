@@ -3,7 +3,7 @@
  *
  *   1. mapa      — classifica as páginas (uma chamada)
  *   2. extracao  — lê as esquadrias bloco a bloco (cada bloco salvo na hora)
- *   3. imagens   — acha o desenho de cada código na página e recorta
+ *   3. imagens   — acha o desenho de cada código (até 5 páginas por consulta) e recorta
  * Extração e imagens fazem até 3 consultas ao mesmo tempo (cabe no limite por minuto
  * do plano grátis; se passar, o Gemini pede para esperar e a fila tenta de novo).
  *   4. regras    — mede pela escala, junta repetidos, cruza medidas, categorias e Suprema
@@ -48,6 +48,11 @@ interface DadosProgresso {
 const TAMANHO_BLOCO_PADRAO = 10;
 /** Consultas ao Gemini ao mesmo tempo na extração e nas imagens. */
 const CONSULTAS_SIMULTANEAS = 3;
+/** Páginas por consulta no recorte dos desenhos (economiza a cota do dia). */
+const PAGINAS_POR_RECORTE = 5;
+
+const emLotes = <T,>(lista: T[], tamanho: number) =>
+  Array.from({ length: Math.ceil(lista.length / tamanho) }, (_, i) => lista.slice(i * tamanho, (i + 1) * tamanho));
 
 /**
  * Roda `fn` em até `limite` itens ao mesmo tempo. Num erro, não começa outros, espera
@@ -149,34 +154,41 @@ async function extrairBloco(
   return [itemAviso(projetoId, bloco, `A ${descreverPaginas(bloco.paginas)} não foi lida: a IA não devolveu dados válidos. Conferir essa parte do projeto à mão.`)];
 }
 
-/** Acha e recorta o desenho de cada item que aponta para a página. */
-async function processarImagensDaPagina(
+/** Acha e recorta, numa consulta só, o desenho de cada item que aponta para as páginas do lote. */
+async function processarImagensDoLote(
   analisador: Analisador,
   entrada: EntradaAnalise,
-  chave: string,
+  chaves: string[],
   projetoId: string,
   recortar: NonNullable<OpcoesExecucao["recortar"]>,
   sinal?: AbortSignal,
 ): Promise<void> {
-  const pagina = entrada.paginas.find((p) => `${p.arquivoId}:${p.numero}` === chave);
-  const itens = (await repo.listarItens(projetoId)).filter(
-    (e) => e.imagem.tipo === "projeto" && e.imagem.origem && chavePagina(e.imagem.origem) === chave,
-  );
-  if (!pagina || itens.length === 0) return;
+  const todos = await repo.listarItens(projetoId);
+  const lote = chaves.flatMap((chave) => {
+    const pagina = entrada.paginas.find((p) => `${p.arquivoId}:${p.numero}` === chave);
+    const itens = todos.filter((e) => e.imagem.tipo === "projeto" && e.imagem.origem && chavePagina(e.imagem.origem) === chave);
+    const codigos = [...new Set(itens.map((e) => e.codigo.valor).filter((c): c is string => !!c))];
+    return pagina && itens.length ? [{ pagina, itens, codigos }] : [];
+  });
+  if (lote.length === 0) return;
 
-  const codigos = [...new Set(itens.map((e) => e.codigo.valor).filter((c): c is string => !!c))];
-  const resposta = caixasSchema.safeParse(await comNovaTentativa(() => analisador.localizar(pagina, codigos, sinal)));
-  const caixas = new Map(resposta.success ? resposta.data.caixas.map((c) => [c.codigo, c.caixa as Caixa]) : []);
+  const resposta = caixasSchema.safeParse(
+    await comNovaTentativa(() => analisador.localizar(lote.map(({ pagina, codigos }) => ({ pagina, codigos })), sinal)),
+  );
+  /** "imagem:código" → caixa (o mesmo código pode estar em duas páginas do lote). */
+  const caixas = new Map(resposta.success ? resposta.data.caixas.map((c) => [`${c.imagem}:${c.codigo}`, c.caixa as Caixa]) : []);
 
   const atualizados: Esquadria[] = [];
-  for (const e of itens) {
-    const caixa = e.codigo.valor ? caixas.get(e.codigo.valor) : undefined;
-    if (!caixa) {
-      atualizados.push({ ...e, imagem: { tipo: "ilustrativa" } });
-      continue;
+  for (const [i, { pagina, itens }] of lote.entries()) {
+    for (const e of itens) {
+      const caixa = e.codigo.valor ? caixas.get(`${i + 1}:${e.codigo.valor}`) : undefined;
+      if (!caixa) {
+        atualizados.push({ ...e, imagem: { tipo: "ilustrativa" } });
+        continue;
+      }
+      const recorte = await recortar(pagina.imagem, caixa);
+      atualizados.push({ ...e, imagem: { tipo: "projeto", origem: { ...e.imagem.origem!, caixa }, recorte } });
     }
-    const recorte = await recortar(pagina.imagem, caixa);
-    atualizados.push({ ...e, imagem: { tipo: "projeto", origem: { ...e.imagem.origem!, caixa }, recorte } });
   }
   await banco.itens.bulkPut(atualizados);
 }
@@ -243,10 +255,11 @@ export async function executarAnalise(
     progresso = p;
     await repo.gravarProgresso(p);
   };
-  /** Marca um pendente como feito (lê o progresso na hora: outras consultas terminam no meio). */
-  const concluir = (chave: string) => {
+  /** Marca pendentes como feitos (lê o progresso na hora: outras consultas terminam no meio). */
+  const concluir = (chaves: string | string[]) => {
+    const feitas = new Set([chaves].flat());
     const p = progresso!;
-    return salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== chave) });
+    return salvar({ ...p, concluido: p.concluido + feitas.size, pendente: p.pendente.filter((x) => !feitas.has(x)) });
   };
 
   try {
@@ -280,11 +293,11 @@ export async function executarAnalise(
 
     // 3. Imagens das esquadrias
     if (progresso!.etapa === "imagens") {
-      await emParalelo([...progresso!.pendente], CONSULTAS_SIMULTANEAS, async (chave) => {
+      await emParalelo(emLotes([...progresso!.pendente], PAGINAS_POR_RECORTE), CONSULTAS_SIMULTANEAS, async (chaves) => {
         const { concluido, total } = progresso!;
         aoProgresso({ etapa: "imagens", concluido, total, mensagem: "Recortando os desenhos das esquadrias" });
-        await processarImagensDaPagina(analisador, entrada, chave, projetoId, recortar, sinal);
-        await concluir(chave);
+        await processarImagensDoLote(analisador, entrada, chaves, projetoId, recortar, sinal);
+        await concluir(chaves);
       });
       await salvar({ ...progresso!, etapa: "regras", concluido: 0, total: 1, pendente: [] });
     }

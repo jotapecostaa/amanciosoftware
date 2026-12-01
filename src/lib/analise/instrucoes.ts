@@ -98,11 +98,14 @@ ${listaMedidas(medidas)}
 11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".${textoDasCorrecoes(correcoes)}${textoDasMemorias(memorias)}`;
 }
 
-export function instrucaoLocalizar(codigos: string[]): string {
+/** Recorte de várias páginas numa consulta: `codigosPorImagem[i]` = códigos da imagem i+1. */
+export function instrucaoLocalizar(codigosPorImagem: string[][]): string {
   return `${PAPEL}
 
-Na imagem desta página do projeto, localize o desenho de cada esquadria: ${codigos.join(", ")}.
+Vêm ${codigosPorImagem.length} imagem(ns) de páginas do projeto, na ordem (Imagem 1, Imagem 2...).
+Em cada imagem, localize o desenho só das esquadrias pedidas para ela:
+${codigosPorImagem.map((c, i) => `Imagem ${i + 1}: ${c.join(", ")}`).join("\n")}
 Prefira a vista/elevação da esquadria; se não houver, use o símbolo dela na planta com o rótulo.
-Para cada código achado devolva a caixa [ymin, xmin, ymax, xmax] em escala de 0 a 1000.
-Código não achado: não inclua.`;
+Para cada código achado devolva o número da imagem e a caixa [ymin, xmin, ymax, xmax] em escala de 0 a 1000
+dentro daquela imagem. Código não achado: não inclua.`;
 }
