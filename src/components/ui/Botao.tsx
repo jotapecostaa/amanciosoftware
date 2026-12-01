@@ -2,7 +2,7 @@
  * Botão padrão do app. Variantes: primario (ação principal, verde),
  * secundario (contorno), fantasma (sem fundo) e perigo (excluir).
  * Alvo mínimo de 44 px. `carregando` mostra o giro e bloqueia clique duplo.
- * Com `para`, vira link de navegação com o mesmo visual.
+ * Com `para`, vira link de navegação; com `baixar`, link de download (mesmo visual).
  */
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -26,10 +26,12 @@ interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   carregando?: boolean;
   /** Rota de destino: renderiza um link com cara de botão. */
   para?: string;
+  /** Baixar arquivo: endereço do arquivo e nome com que ele é salvo. */
+  baixar?: { href: string; nome: string };
   children: ReactNode;
 }
 
-export function Botao({ variante = "primario", Icone, carregando = false, para, className = "", children, disabled, type, ...resto }: BotaoProps) {
+export function Botao({ variante = "primario", Icone, carregando = false, para, baixar, className = "", children, disabled, type, ...resto }: BotaoProps) {
   const classe = `${BASE} ${VARIANTES[variante]} ${className}`;
   const conteudo = (
     <>
@@ -41,6 +43,13 @@ export function Botao({ variante = "primario", Icone, carregando = false, para, 
       {children}
     </>
   );
+  if (baixar) {
+    return (
+      <a href={baixar.href} download={baixar.nome} className={classe}>
+        {conteudo}
+      </a>
+    );
+  }
   if (para) {
     return (
       <Link to={para} className={classe}>

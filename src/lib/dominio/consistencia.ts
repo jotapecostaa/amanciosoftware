@@ -10,6 +10,9 @@
 import type { EsquadriaIa } from "./esquemas";
 import { CAMPOS_COM_SELO, type Campo, type Caixa, type Esquadria, type Origem } from "./tipos";
 
+/** O item tem algum dado estimado ou para conferir? */
+export const precisaConferir = (e: Esquadria) => CAMPOS_COM_SELO.some((c) => e[c].status !== "confirmado");
+
 /** Devolve o campo com selo coerente; rebaixa para "conferir" quando não se prova. */
 export function validarCampo<T>(c: Campo<T>): Campo<T> {
   const rebaixar = (motivo: string): Campo<T> => ({ ...c, status: "conferir", base: motivo });
