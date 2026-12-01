@@ -52,7 +52,12 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    **Desfazer**, categorias inteiras fora da relação, **zoom** na página (Ctrl + roda,
    duplo clique, "Ver destaque"), recorte à mão e **Copiar para o W.Vetro** (linha pronta
    para colar). Atalhos: `J` `K` `N` `E` `X` `Esc` `?`.
-9. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
+9. **Modelo no formato do W.Vetro** ("PORTA DE CORRER 04 FOLHAS | BANDEIRA FIXA") e
+   **desenho do modelo** no estilo dele (F nos fixos, setas, V no maxim-ar, bandeira,
+   peitoril, veneziana, canto), feito do que foi lido e na proporção da medida.
+10. **Aprende com a revisão:** corrigir o modelo ou o tipo guarda "a IA leu X, o certo é Y",
+   que entra nas próximas análises (Ajustes → O que o sistema aprendeu).
+11. **Relação em PDF** com a logo oficial, cliente e nº do orçamento: **Baixar PDF**,
    **Imprimir** (o mesmo arquivo) e **Baixar planilha** (CSV que abre no Excel).
 
 ## Como funciona

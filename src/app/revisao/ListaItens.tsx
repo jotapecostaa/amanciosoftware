@@ -5,8 +5,7 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Selo } from "../../components/Selo";
-import { Miniatura } from "../../components/Miniatura";
-import { IlustracaoTipo } from "../../components/ilustracoes/IlustracaoTipo";
+import { DesenhoModelo } from "../../components/DesenhoModelo";
 import { modeloWVetro } from "../../lib/dominio/modeloWVetro";
 import { CAMPOS_COM_SELO, type Esquadria } from "../../lib/dominio/tipos";
 import { formatarMedida, ROTULO_REFERENCIA, ROTULO_SUPREMA } from "../../lib/formatos";
@@ -38,11 +37,7 @@ function LinhaItem({ e, selecionado, aberto, aoClicar, editor }: { e: Esquadria;
         className={`grid w-full grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,14rem)_auto] ${e.incluido ? "" : "opacity-60"}`}
       >
         <span className="row-span-2 grid aspect-square place-items-center overflow-hidden rounded-lg border border-linha bg-white sm:row-span-1">
-          {e.imagem.recorte ? (
-            <Miniatura blob={e.imagem.recorte} alt="" className="size-full object-contain" />
-          ) : (
-            <IlustracaoTipo tipo={e.tipo.valor ?? "outro"} decorativa className="size-4/5 text-tinta" />
-          )}
+          <DesenhoModelo item={e} decorativa className="size-full p-0.5" />
         </span>
         <span className="min-w-0">
           <span className="block truncate font-semibold">

@@ -6,6 +6,7 @@
  * Texto ajustável nos testes com projetos reais (spec §17).
  */
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { textoDasCorrecoes, type Correcao } from "../aprendizado";
 import { ROTULO_TIPO } from "../dominio/tipos";
 import { mm } from "../formatos";
 import { alturaPadraoDe, type MedidaTipica } from "../regras/estimativa";
@@ -42,7 +43,7 @@ Classifique CADA página de cada arquivo (foto = 1 página):
 Páginas começam em 1. Use exatamente os arquivoId acima.`;
 }
 
-export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco, medidas: MedidaTipica[] = MEDIDAS_TIPICAS): string {
+export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco, medidas: MedidaTipica[] = MEDIDAS_TIPICAS, correcoes: Correcao[] = []): string {
   const contexto = bloco.contexto.length
     ? `\nUse também como CONSULTA (sem listar itens só por estarem nelas): ${listaPaginas(bloco.contexto)}.`
     : "";
@@ -77,11 +78,15 @@ ${listaMedidas(medidas)}
 5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").
 6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro.
    modelo: ANALISE O DESENHO como um orçamentista experiente, não encaixe em padrão. Olhe a vista/elevação/detalhe
-   da esquadria (e a planta, o corte e a legenda) e descreva o modelo como no W.Vetro: tipologia + nº de folhas com
-   2 dígitos + a composição real. Exemplos: "Janela de correr 02 folhas", "Janela de correr 04 folhas (2 fixas + 2 móveis)",
-   "Maxim-ar 01 folha com fixo inferior", "Maxim-ar 02 folhas sobre fixo", "Janela de canto de correr 04 folhas",
-   "Janela de correr 02 folhas com bandeira basculante", "Porta de giro 01 folha com bandeira fixa",
-   "Porta de correr 04 folhas com 2 fixas laterais", "Basculante 01 folha", "Janela camarão 03 folhas".
+   da esquadria (e a planta, o corte e a legenda) e escreva o modelo NO FORMATO DO W.VETRO: o modelo base (tipologia +
+   nº de folhas com 2 dígitos) e depois cada parte da composição separada por " | ", em maiúsculas. Exemplos reais do W.Vetro:
+   "JANELA DE CORRER 02 FOLHAS", "JANELA DE CORRER 02 FOLHAS MÓVEIS | PEITORIL 01 MÓDULO FIXO",
+   "JANELA DE CORRER 03 FOLHAS MÓVEIS | 01 VENEZIANA VENTILADA - 01 VENEZIANA CEGA - 02 VIDRO",
+   "PORTA DE CORRER 04 FOLHAS", "PORTA DE CORRER 04 FOLHAS EM 04 PLANOS", "PORTA DE CORRER 04 FOLHAS | BANDEIRA FIXA",
+   "PORTA DE CORRER 04 FOLHAS | BANDEIRA 02 MÓDULOS FIXOS E 02 MÓDULOS MAXIM-AR", "PORTA DE CORRER 04 FOLHAS | 02 FIXAS LATERAIS",
+   "MAXIM-AR 01 FOLHA | FIXO INFERIOR", "MAXIM-AR 02 FOLHAS", "JANELA DE CANTO DE CORRER 04 FOLHAS",
+   "PORTA DE GIRO 01 FOLHA | BANDEIRA FIXA", "BASCULANTE 01 FOLHA", "JANELA CAMARÃO 03 FOLHAS".
+   Conte as folhas e os fixos NO DESENHO (não suponha 2 folhas): folha com "F" ou sem seta é fixa; seta = folha de correr.
    Diga sempre o que se vê: fixos (superior, inferior, laterais), bandeira (fixa, basculante, maxim-ar), canto/90°,
    veneziana, travessas e divisões, arco, folhas móveis × fixas. O que não dá para ver: deixe fora e diga em observacoesWVetro.
    Se o modelo foi deduzido do desenho (sem texto escrito), status "estimado" com base "leitura da elevação".
@@ -89,7 +94,7 @@ ${listaMedidas(medidas)}
 8. persiana integrada: "sim" ou "nao" só se o projeto disser; senão valor null, status "conferir", base "Não informado no projeto".
 9. imagem: "projeto" se existe um desenho (vista, elevação ou detalhe) dessa esquadria; aponte a página em imagem.origem. Sem desenho: "ilustrativa".
 10. observacoesWVetro: dicas curtas para lançar no W.Vetro (sentido de abertura, lado do fixo, medidas de cada parte, o que conferir).
-11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".`;
+11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".${textoDasCorrecoes(correcoes)}`;
 }
 
 export function instrucaoLocalizar(codigos: string[]): string {

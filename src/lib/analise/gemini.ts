@@ -237,7 +237,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
     },
 
     async extrair(entrada, bloco, sinal) {
-      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas), extracaoSchema, sinal);
+      return pedir(await partesDosArquivos(entrada, sinal), instrucaoExtracao(entrada.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes), extracaoSchema, sinal);
     },
 
     async localizar(pagina: PaginaEntrada, codigos, sinal) {

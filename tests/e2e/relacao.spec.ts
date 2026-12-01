@@ -14,8 +14,16 @@ test("gera a relação, baixa o PDF com nome certo e abre a impressão", async (
   const [download] = await Promise.all([page.waitForEvent("download"), baixar.click()]);
   expect(download.suggestedFilename()).toBe("relacao-2026-001-cliente-teste.pdf");
   const caminho = await download.path();
-  const { statSync } = await import("node:fs");
+  const { copyFileSync, readFileSync, statSync } = await import("node:fs");
   expect(statSync(caminho).size).toBeGreaterThan(5_000);
+  copyFileSync(caminho, "test-results/relacao-amostra.pdf"); // para conferir de olho
+
+  // Cada esquadria da relação sai com o desenho do modelo (logo + 3 desenhos).
+  const { getDocument, OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await getDocument({ data: new Uint8Array(readFileSync(caminho)) }).promise;
+  const ops = await (await doc.getPage(1)).getOperatorList();
+  const imagens = ops.fnArray.filter((f) => f === OPS.paintImageXObject).length;
+  expect(imagens).toBeGreaterThanOrEqual(4);
 
   await page.getByRole("button", { name: "Imprimir" }).click();
   await expect(page.locator('iframe[title="Impressão da relação"]')).toHaveCount(1);

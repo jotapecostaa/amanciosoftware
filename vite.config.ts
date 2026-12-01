@@ -10,6 +10,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Pré-otimiza as dependências pesadas: evita recarregar a página na primeira abertura em dev.
   optimizeDeps: {
-    include: ["dexie", "pdfjs-dist", "@google/genai", "lucide-react", "zod", "react-router", "react-router/dom", "@react-pdf/renderer", "react-dom/server"],
+    include: ["dexie", "pdfjs-dist", "@google/genai", "lucide-react", "zod", "react-router", "react-router/dom", "@react-pdf/renderer"],
   },
 });

@@ -29,7 +29,7 @@ test("copiar para o W.Vetro coloca a linha do item na área de transferência", 
   await page.getByRole("button", { name: /^J01/ }).click();
   await page.getByRole("button", { name: "Copiar para o W.Vetro" }).click();
   await expect(page.getByRole("status")).toContainText("Copiado");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^J01 · Janela de correr 02 folhas com persiana integrada · 1200 x 1000 mm/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^J01 · JANELA DE CORRER 02 FOLHAS \| PERSIANA INTEGRADA · 1200 x 1000 mm/);
 });
 
 test("próximo a conferir leva ao item pendente e confirmar item resolve", async ({ page }) => {

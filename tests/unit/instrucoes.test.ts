@@ -24,6 +24,12 @@ describe("instrucaoExtracao", () => {
     expect(texto).toMatch(/régua/i);
   });
 
+  it("inclui as correções que a Amancio já fez (aprendizado)", () => {
+    const texto = instrucaoExtracao(arquivos, bloco, undefined, [{ campo: "modelo", lido: "JANELA DE CORRER 02 FOLHAS", correto: "JANELA DE CANTO DE CORRER 04 FOLHAS", tipo: "janela", data: "2026-12-01" }]);
+    expect(texto).toContain("CORREÇÕES QUE A AMANCIO JÁ FEZ");
+    expect(texto).toContain('o certo era "JANELA DE CANTO DE CORRER 04 FOLHAS"');
+  });
+
   it("sem tabela, usa a de fábrica", () => {
     expect(instrucaoExtracao(arquivos, bloco)).toContain("Porta de giro: 700–900 × 2.100 mm");
   });

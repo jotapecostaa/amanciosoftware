@@ -1,44 +1,36 @@
 /**
- * Prepara a imagem de cada item para o PDF (no navegador):
- *  - recorte do projeto (WebP) → JPEG, formato que o react-pdf aceita;
- *  - sem recorte → ilustração do tipo em SVG vetorial (nítida na impressão).
+ * Imagem de cada item para o PDF (no navegador): o desenho do modelo no estilo do
+ * W.Vetro (src/lib/desenho), convertido em PNG — o react-pdf no navegador não
+ * desenha SVG. 3× a resolução para sair nítido na impressão.
  */
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { IlustracaoTipo } from "../../components/ilustracoes/IlustracaoTipo";
+import { desenhoDoItem, urlDoDesenho } from "../desenho/desenho";
 import type { Esquadria } from "../dominio/tipos";
 
-const TINTA = "#001c51";
+const ESCALA = 3;
 
-async function webpParaJpeg(blob: Blob): Promise<string> {
-  const bitmap = await createImageBitmap(blob);
+async function svgParaPng(svg: string): Promise<string> {
+  const img = new Image();
+  img.decoding = "async";
+  img.src = urlDoDesenho(svg);
+  await img.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = Math.round(img.naturalWidth * ESCALA);
+  canvas.height = Math.round(img.naturalHeight * ESCALA);
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/png");
 }
 
-function ilustracaoSvg(e: Esquadria): string {
-  const svg = renderToStaticMarkup(createElement(IlustracaoTipo, { tipo: e.tipo.valor ?? "outro", decorativa: true }))
-    .replaceAll("currentColor", TINTA)
-    .replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="100"');
-  return `data:image/svg+xml;base64,${btoa(svg)}`;
-}
-
-/** Imagem de cada item da relação, por id. */
+/** Desenho de cada item da relação, por id. Item que falhar fica sem imagem (o PDF sai igual). */
 export async function prepararImagens(itens: Esquadria[]): Promise<Map<string, string>> {
   const mapa = new Map<string, string>();
   for (const e of itens.filter((i) => i.incluido)) {
     try {
-      mapa.set(e.id, e.imagem.recorte ? await webpParaJpeg(e.imagem.recorte) : ilustracaoSvg(e));
+      mapa.set(e.id, await svgParaPng(desenhoDoItem(e, false)));
     } catch (erro) {
-      console.error("Imagem do item não pôde ser preparada:", erro);
-      mapa.set(e.id, ilustracaoSvg(e));
+      console.error("Desenho do item não pôde ser preparado:", erro);
     }
   }
   return mapa;

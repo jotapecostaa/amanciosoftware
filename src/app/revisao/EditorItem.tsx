@@ -7,6 +7,8 @@ import { Check, CheckCheck, ClipboardCopy, Crop, Image as IconeImagem, Lightbulb
 import { useState, type ReactNode } from "react";
 import { Selo } from "../../components/Selo";
 import { useAviso } from "../../components/ui/Avisos";
+import { DesenhoModelo } from "../../components/DesenhoModelo";
+import { Miniatura } from "../../components/Miniatura";
 import { Botao } from "../../components/ui/Botao";
 import { precisaConferir } from "../../lib/dominio/consistencia";
 import { textoParaWVetro } from "../../lib/relacao/exportar";
@@ -148,6 +150,22 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
 
   return (
     <div className="flex flex-col gap-6 border-t border-linha px-4 py-5 transition-[opacity,translate] duration-200 ease-suave starting:-translate-y-1 starting:opacity-0 sm:px-5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <figure className="flex flex-col gap-1.5">
+          <figcaption className="text-xs font-semibold tracking-wide text-suave">Desenho do modelo (vai no PDF)</figcaption>
+          <div className="grid h-40 place-items-center rounded-xl bg-white p-2">
+            <DesenhoModelo item={item} className="max-h-full max-w-full" />
+          </div>
+        </figure>
+        {item.imagem.recorte && (
+          <figure className="flex flex-col gap-1.5">
+            <figcaption className="text-xs font-semibold tracking-wide text-suave">Recorte do projeto (para conferir)</figcaption>
+            <div className="grid h-40 place-items-center rounded-xl bg-white p-2">
+              <Miniatura blob={item.imagem.recorte} alt={`Recorte do projeto: ${item.codigo.valor ?? "item"}`} className="max-h-full max-w-full object-contain" />
+            </div>
+          </figure>
+        )}
+      </div>
       <div className="grid gap-5 sm:grid-cols-2">
         {texto("codigo", "Código")}
         {texto("ambiente", "Ambiente")}
@@ -284,7 +302,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
         </Botao>
         {item.imagem.tipo === "projeto" && (
           <Botao variante="fantasma" Icone={IconeImagem} onClick={() => aoSalvar({ ...item, imagem: { tipo: "ilustrativa" }, editadoPorPessoa: true })}>
-            Usar ilustração
+            Descartar recorte
           </Botao>
         )}
         <Botao variante="perigo" Icone={Trash2} onClick={aoRemover} className="sm:ml-auto">

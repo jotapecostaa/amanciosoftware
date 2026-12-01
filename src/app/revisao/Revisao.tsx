@@ -21,6 +21,7 @@ import { ROTULO_TIPO, type Caixa, type Esquadria, type Origem, type Tipo } from 
 import { recortar } from "../../lib/pdf/recortar";
 import { DadosProjeto } from "../../components/DadosProjeto";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { acrescentarCorrecao, AJUSTE_CORRECOES, novaCorrecao, type Correcao } from "../../lib/aprendizado";
 import { mm } from "../../lib/formatos";
 import { CONFIG_SUPREMA_PADRAO, lerConfigSuprema } from "../../lib/regras/configSuprema";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
@@ -64,6 +65,17 @@ export function Revisao() {
   const selecionado = visiveis.find((e) => e.id === selecionadoId) ?? visiveis[0] ?? null;
 
   const salvar = (e: Esquadria) => repo.salvarItens(id, [e]);
+
+  /** Salva a edição e, se ela corrigiu o modelo/tipo lido pela IA, guarda para as próximas análises. */
+  async function salvarEdicao(e: Esquadria) {
+    const antes = todos.find((x) => x.id === e.id);
+    const correcao = antes ? novaCorrecao(antes, e) : null;
+    await salvar(e);
+    if (correcao) {
+      await repo.gravarAjuste(AJUSTE_CORRECOES, acrescentarCorrecao(await repo.lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []), correcao));
+      avisar({ texto: "Correção guardada: as próximas análises vão seguir esse jeito." });
+    }
+  }
 
   /** Seleciona um item e rola a lista até ele. */
   function selecionar(alvo: Esquadria | undefined | null, abrir = aberto) {
@@ -275,7 +287,7 @@ export function Revisao() {
                 <EditorItem
                   item={e}
                   suprema={suprema}
-                  aoSalvar={salvar}
+                  aoSalvar={(e) => void salvarEdicao(e)}
                   aoFocarOrigem={(origem, trecho) => {
                     setFoco({ origem, trecho });
                     setAba("pagina");

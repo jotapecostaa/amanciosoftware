@@ -104,6 +104,19 @@ test("régua: calibra numa cota conhecida e mede a janela por regra de três", a
 
 test("modelo aparece no formato do W.Vetro na lista", async ({ page }) => {
   await criarProjetoDemonstracao(page);
-  await expect(page.getByRole("button", { name: /^J01/ })).toContainText("Janela de correr 02 folhas");
-  await expect(page.getByRole("button", { name: /^J02/ })).toContainText("Maxim-ar 01 folha");
+  await expect(page.getByRole("button", { name: /^J01/ })).toContainText("JANELA DE CORRER 02 FOLHAS");
+  await expect(page.getByRole("button", { name: /^J02/ })).toContainText("MAXIM-AR 01 FOLHA");
+});
+
+test("corrigir o modelo guarda a correção para as próximas análises (Ajustes mostra)", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: /^J01/ }).click();
+  const modelo = page.getByLabel("Modelo", { exact: true });
+  await modelo.fill("JANELA DE CORRER 04 FOLHAS | 02 FIXAS LATERAIS");
+  await modelo.blur();
+  await expect(page.getByText("Correção guardada")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Desenho do modelo: JANELA DE CORRER 04 FOLHAS \| 02 FIXAS LATERAIS/ }).first()).toBeVisible();
+
+  await page.goto("/ajustes");
+  await expect(page.getByText("O certo: JANELA DE CORRER 04 FOLHAS | 02 FIXAS LATERAIS | PERSIANA INTEGRADA")).toBeVisible();
 });

@@ -2,7 +2,7 @@
  * Ajustes: chave e modelo do Gemini, regras da linha Suprema, medidas típicas,
  * categorias fora da relação por padrão e backup. Tudo fica neste computador.
  */
-import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, TriangleAlert, Upload } from "lucide-react";
+import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Botao } from "../../components/ui/Botao";
 import { CLASSE_ENTRADA, CampoTexto } from "../../components/ui/Campo";
@@ -11,6 +11,7 @@ import { DialogoConfirmar } from "../../components/ui/Dialogo";
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
 import { MODELOS_GRATIS, testarChaveGemini } from "../../lib/analise/gemini";
+import { AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
 import { exportarBackup, importarBackup } from "../../lib/db/backup";
 import { gravarAjuste, lerAjuste } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
@@ -234,6 +235,40 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
   );
 }
 
+/** O que o sistema aprendeu com as correções da revisão (entra nas próximas análises). */
+function SecaoAprendizado({ inicial }: { inicial: Correcao[] }) {
+  const [lista, setLista] = useState(inicial);
+  const gravar = (nova: Correcao[]) => {
+    setLista(nova);
+    void gravarAjuste(AJUSTE_CORRECOES, nova);
+  };
+  if (lista.length === 0) {
+    return <p className="text-sm text-suave">Nada ainda. Quando você corrigir o modelo ou o tipo de uma esquadria na revisão, a correção aparece aqui.</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-2">
+      {lista.map((c, i) => (
+        <li key={`${c.lido}-${c.correto}-${i}`} className="flex items-start gap-3 rounded-xl border border-linha bg-superficie px-4 py-3 text-sm">
+          <div className="min-w-0 flex-1">
+            <p className="text-suave">
+              A IA leu <span className="text-texto line-through decoration-conferir/70">{c.lido}</span>
+            </p>
+            <p className="font-medium">O certo: {c.correto}</p>
+          </div>
+          <button
+            type="button"
+            aria-label={`Esquecer a correção ${c.correto}`}
+            onClick={() => gravar(lista.filter((_, j) => j !== i))}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-suave hover:bg-conferir-fundo hover:text-conferir"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Ajustes() {
   const dados = useConsulta(async () => ({
     chave: await lerAjuste(AJUSTE_CHAVE, ""),
@@ -241,6 +276,7 @@ export function Ajustes() {
     suprema: await lerConfigSuprema(),
     medidas: await lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
     categorias: await lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS),
+    correcoes: await lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []),
   }), []);
   // Os editores guardam o próprio estado; depois de importar um backup, a chave
   // "versao" muda e eles recomeçam com os dados novos.
@@ -263,6 +299,9 @@ export function Ajustes() {
           </Secao>
           <Secao titulo="Alturas padrão e medidas típicas" texto="A largura sai da escala da planta (IA ou régua) e a altura vem daqui. As faixas só entram quando o projeto não dá nenhuma base. Valores de partida: ajuste ao padrão da Amancio.">
             <EditorMedidas inicial={valores.medidas} />
+          </Secao>
+          <Secao titulo="O que o sistema aprendeu" texto="Correções suas de modelo e tipo. Entram nas próximas análises para a IA seguir o jeito da Amancio.">
+            <SecaoAprendizado inicial={valores.correcoes} />
           </Secao>
           <Secao titulo="Categorias na relação" texto="Tipos desmarcados entram fora da relação nas próximas análises.">
             <SecaoCategorias inicial={valores.categorias} />

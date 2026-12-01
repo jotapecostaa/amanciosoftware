@@ -61,7 +61,7 @@ const s = StyleSheet.create({
 });
 
 /** Larguras das colunas (somam a largura útil de 786 pt). */
-const COL = { img: 66, cod: 40, amb: 92, modelo: 196, qtd: 28, med: 150, vidro: 120, pers: 50, sup: 44 };
+const COL = { img: 86, cod: 40, amb: 88, modelo: 184, qtd: 28, med: 146, vidro: 120, pers: 50, sup: 44 };
 
 function Marca({ c }: { c: Campo<unknown> }) {
   if (c.status === "confirmado") return null;
@@ -93,9 +93,8 @@ const sugestaoCurta = (t: string) => t.replace(/\s*\(.*$/, "");
 function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
   return (
     <View style={s.linha} wrap={false}>
-      <View style={{ width: COL.img, height: 42, paddingRight: 6 }}>
-        {imagem && <Image src={imagem} style={{ width: 52, height: 42, objectFit: "contain" }} />}
-        {e.imagem.tipo === "ilustrativa" && <Text style={{ fontSize: 5, color: COR.suave }}>ilustrativa</Text>}
+      <View style={{ width: COL.img, height: 54, paddingRight: 8 }}>
+        {imagem && <Image src={imagem} style={{ width: 78, height: 54, objectFit: "contain" }} />}
       </View>
       <View style={{ width: COL.cod, paddingRight: 4 }}>
         <Text style={{ fontWeight: 600, fontSize: 8.5 }}>{e.codigo.valor ?? "—"}</Text>
@@ -125,7 +124,7 @@ function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
 
 function Cabecalho() {
   const titulos: [keyof typeof COL, string][] = [
-    ["img", "IMAGEM"], ["cod", "CÓD."], ["amb", "AMBIENTE"], ["modelo", "MODELO (W.VETRO)"], ["qtd", "QTD"], ["med", "MEDIDA (L × A)"],
+    ["img", "DESENHO"], ["cod", "CÓD."], ["amb", "AMBIENTE"], ["modelo", "MODELO (W.VETRO)"], ["qtd", "QTD"], ["med", "MEDIDA (L × A)"],
     ["vidro", "VIDRO"], ["pers", "PERSIANA"], ["sup", "SUPREMA"],
   ];
   return (

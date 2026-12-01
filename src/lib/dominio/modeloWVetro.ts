@@ -1,13 +1,13 @@
 /**
- * Nome do modelo no formato do W.Vetro, para achar o modelo certo na hora de lançar:
- * "Janela de correr 02 folhas", "Maxim-ar 01 folha com fixo inferior",
- * "Janela de canto de correr 04 folhas". (No W.Vetro: linha → modelo → medidas;
- * o nº de folhas vai com 2 dígitos.)
+ * Nome do modelo no formato do W.Vetro, como aparece na lista de projetos dele:
+ *   "PORTA DE CORRER 04 FOLHAS | BANDEIRA FIXA"
+ *   "JANELA DE CORRER 02 FOLHAS MÓVEIS | PEITORIL 01 MÓDULO FIXO"
+ *   "MAXIM-AR 01 FOLHA | FIXO INFERIOR"
+ * (No W.Vetro: Linha → Modelo → projeto; o 1º trecho é o "Modelo", o resto é a composição.
+ *  Quantidades com 2 dígitos, tudo em maiúsculas, partes separadas por " | ".)
  *
  * A descrição lida do projeto é PRESERVADA (fixos, bandeiras, canto, veneziana,
- * divisões...): aqui só se ajusta a forma — tipologia na frente, folhas com 2 dígitos,
- * inicial maiúscula e persiana integrada quando o projeto diz. Sem descrição nenhuma,
- * o nome sai do tipo.
+ * divisões...): aqui só se ajusta a forma. Sem descrição nenhuma, o nome sai do tipo.
  */
 import { normalizar } from "../regras/texto";
 import { ROTULO_TIPO, type Esquadria, type Tipo } from "./tipos";
@@ -25,20 +25,34 @@ function comTipologia(texto: string, tipo: Tipo | null): string {
   return /^(de |do |da )|^(correr|abrir|giro)\b/i.test(texto) ? `${palavra} de ${texto.replace(/^(de|do|da)\s+/i, "")}` : `${palavra} ${texto}`;
 }
 
-/** "2 folhas" → "02 folhas"; "1 folhas" → "01 folha". */
-const folhasComDoisDigitos = (texto: string) =>
-  texto.replace(/\b(\d{1,2})\s*folhas?\b/gi, (_, n: string) => `${n.padStart(2, "0")} ${Number(n) === 1 ? "folha" : "folhas"}`);
+/** Quantidades com 2 dígitos: "2 folhas" → "02 folhas", "1 folhas" → "01 folha", "2 fixas" → "02 fixas". */
+const quantidades = (texto: string) =>
+  texto
+    .replace(/\b(\d{1,2})\s*folhas?\b/gi, (_, n: string) => `${n.padStart(2, "0")} ${Number(n) === 1 ? "folha" : "folhas"}`)
+    .replace(/\b(\d)\s+(fix|m[oó]v|m[oó]dul|venez|vidro)/gi, (_, n: string, palavra: string) => `${n.padStart(2, "0")} ${palavra}`);
+
+/** Separa modelo e composição com " | " (onde o texto usava "com", vírgula ou parênteses). */
+function separarPartes(texto: string): string {
+  return texto
+    .replace(/\s*\(\s*([^)]*)\)\s*/g, " | $1 ")
+    .replace(/\s*,\s*(com\s+)?/gi, " | ")
+    .replace(/\s+com\s+/gi, " | ")
+    .split("|")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(" | ");
+}
 
 export function modeloWVetro(e: Esquadria): string {
   const tipo = e.tipo.valor;
   let nome = e.modelo.valor?.trim().replace(/\s+/g, " ") ?? "";
   if (!nome) {
-    if (!tipo) return "Tipo a conferir";
+    if (!tipo) return "TIPO A CONFERIR";
     nome = ROTULO_TIPO[tipo];
   }
-  nome = folhasComDoisDigitos(comTipologia(nome, tipo));
+  nome = separarPartes(quantidades(comTipologia(nome, tipo)));
   // Tipo de 1 folha sem número escrito e sem mais nada: "Maxim-ar" → "Maxim-ar 01 folha".
   if (tipo && UMA_FOLHA.has(tipo) && !/\bfolhas?\b/i.test(nome) && normalizar(nome) === normalizar(ROTULO_TIPO[tipo])) nome += " 01 folha";
-  if (e.persiana.valor === "sim" && !/persiana/i.test(nome)) nome += " com persiana integrada";
-  return nome.charAt(0).toUpperCase() + nome.slice(1);
+  if (e.persiana.valor === "sim" && !/persiana/i.test(nome)) nome += " | persiana integrada";
+  return nome.toLocaleUpperCase("pt-BR");
 }

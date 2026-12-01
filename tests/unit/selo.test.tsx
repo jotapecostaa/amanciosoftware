@@ -1,11 +1,9 @@
 /**
- * Selo de confiabilidade e ilustrações por tipo: sempre texto + ícone (legível sem cor).
+ * Selo de confiabilidade: sempre texto + ícone (legível sem cor).
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Selo } from "../../src/components/Selo";
-import { IlustracaoTipo } from "../../src/components/ilustracoes/IlustracaoTipo";
-import { TIPOS } from "../../src/lib/dominio/tipos";
 
 afterEach(cleanup);
 
@@ -28,12 +26,5 @@ describe("Selo", () => {
   it("valor digitado pela pessoa aparece como 'Editado'", () => {
     render(<Selo status="confirmado" manual />);
     expect(screen.getByText("Editado")).toBeTruthy();
-  });
-});
-
-describe("IlustracaoTipo", () => {
-  it.each(TIPOS)("tipo %s tem desenho com rótulo dizendo que é ilustrativo", (tipo) => {
-    render(<IlustracaoTipo tipo={tipo} />);
-    expect(screen.getByRole("img").getAttribute("aria-label")).toMatch(/ilustrativa/i);
   });
 });

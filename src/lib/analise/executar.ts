@@ -12,6 +12,7 @@
  */
 import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
 import { MEDIDAS_TIPICAS } from "../../data/medidasTipicas";
+import { AJUSTE_CORRECOES, type Correcao } from "../aprendizado";
 import { garantirMedida, type MedidaTipica } from "../regras/estimativa";
 import { normalizarEsquadria } from "../dominio/consistencia";
 import { esquadriaIaSchema } from "../dominio/esquemas";
@@ -82,6 +83,7 @@ async function montarEntrada(projetoId: string): Promise<EntradaAnalise> {
     arquivos: arquivos.map(({ id, nome, mime, blob }) => ({ id, nome, mime, blob })),
     paginas: paginas.map(({ arquivoId, numero, imagem }) => ({ arquivoId, numero, imagem })),
     medidasTipicas: await repo.lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
+    correcoes: await repo.lerAjuste<Correcao[]>(AJUSTE_CORRECOES, []),
   };
 }
 
