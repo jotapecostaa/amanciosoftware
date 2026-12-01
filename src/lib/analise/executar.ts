@@ -1,0 +1,244 @@
+/**
+ * Executa a análise de um projeto, etapa por etapa, salvando o progresso:
+ *
+ *   1. mapa      — classifica as páginas (uma chamada)
+ *   2. extracao  — lê as esquadrias bloco a bloco (cada bloco salvo na hora)
+ *   3. imagens   — acha o desenho de cada código na página e recorta
+ *   4. regras    — junta repetidos, cruza medidas, aplica categorias e Suprema
+ *
+ * Se o Gemini avisar que o limite do DIA acabou, para e devolve "limite_diario";
+ * a próxima execução continua do ponto onde parou. Resposta inválida da IA é
+ * refeita uma vez; se falhar de novo, aquelas páginas viram um aviso "conferir".
+ */
+import { CATEGORIAS_PADRAO_EXCLUIDAS } from "../../data/categorias";
+import { REGRAS_SUPREMA } from "../../data/regrasSuprema";
+import { normalizarEsquadria } from "../dominio/consistencia";
+import { esquadriaIaSchema } from "../dominio/esquemas";
+import { CAMPOS_COM_SELO, type Caixa, type Esquadria, type Tipo } from "../dominio/tipos";
+import { banco, type ProgressoSalvo } from "../db/banco";
+import * as repo from "../db/repositorio";
+import { recortar as recortarReal } from "../pdf/recortar";
+import { cruzar, mesclarRepetidos } from "../regras/cruzamento";
+import { avaliarSuprema, type RegraSuprema } from "../regras/suprema";
+import type { Analisador, Bloco, EntradaAnalise, Progresso, RefPagina } from "./analisador";
+import { LimiteDiarioError, comNovaTentativa } from "./fila";
+import { caixasSchema, extracaoSoltaSchema, mapaSchema, type MapaProjeto } from "./respostas";
+
+export interface OpcoesExecucao {
+  recortar?: (imagem: Blob, caixa: Caixa) => Promise<Blob>;
+  /** Páginas por bloco de extração. */
+  tamanhoBloco?: number;
+  sinal?: AbortSignal;
+}
+
+export type ResultadoExecucao = "concluido" | "limite_diario";
+
+interface DadosProgresso {
+  blocos: Bloco[];
+}
+
+const TAMANHO_BLOCO_PADRAO = 10;
+
+const chavePagina = (p: RefPagina) => `${p.arquivoId}:${p.pagina}`;
+
+/** Lista legível de páginas: "página 1" ou "páginas 1, 2 e 3". */
+function descreverPaginas(paginas: RefPagina[]): string {
+  const nums = paginas.map((p) => p.pagina);
+  if (nums.length === 1) return `página ${nums[0]}`;
+  return `páginas ${nums.slice(0, -1).join(", ")} e ${nums.at(-1)}`;
+}
+
+/** Divide as páginas com esquadria em blocos; o quadro de esquadrias vai junto como contexto. */
+export function montarBlocos(mapa: MapaProjeto, tamanho: number): Bloco[] {
+  const ref = (p: MapaProjeto["paginas"][number]): RefPagina => ({ arquivoId: p.arquivoId, pagina: p.pagina });
+  const relevantes = mapa.paginas.filter((p) => p.temEsquadria || p.tipo === "quadro");
+  const lista = (relevantes.length > 0 ? relevantes : mapa.paginas).map(ref);
+  const contexto = mapa.paginas.filter((p) => p.tipo === "quadro").map(ref);
+
+  const blocos: Bloco[] = [];
+  for (let i = 0; i < lista.length; i += tamanho) {
+    const paginas = lista.slice(i, i + tamanho);
+    const extra = contexto.filter((c) => !paginas.some((p) => chavePagina(p) === chavePagina(c)));
+    blocos.push({ id: paginas.map(chavePagina).join(","), paginas, contexto: extra });
+  }
+  return blocos;
+}
+
+/** Item de aviso quando a IA não conseguiu ler um bloco de páginas. */
+function itemAviso(projetoId: string, bloco: Bloco, motivo: string): Esquadria {
+  const vazio = { valor: null, status: "conferir" as const, base: motivo };
+  return {
+    id: crypto.randomUUID(),
+    projetoId,
+    ...(Object.fromEntries(CAMPOS_COM_SELO.map((c) => [c, vazio])) as Pick<Esquadria, (typeof CAMPOS_COM_SELO)[number]>),
+    codigo: { ...vazio, origem: { arquivoId: bloco.paginas[0]!.arquivoId, pagina: bloco.paginas[0]!.pagina } },
+    suprema: { resultado: "avaliar", nota: "Sem dados." },
+    imagem: { tipo: "ilustrativa" },
+    observacoesWVetro: "",
+    incluido: true,
+    editadoPorPessoa: false,
+  };
+}
+
+/** Monta o que a IA recebe: arquivos originais + páginas renderizadas. */
+async function montarEntrada(projetoId: string): Promise<EntradaAnalise> {
+  const arquivos = await repo.listarArquivos(projetoId);
+  const paginas = await repo.listarPaginas(projetoId);
+  return {
+    arquivos: arquivos.map(({ id, nome, mime, blob }) => ({ id, nome, mime, blob })),
+    paginas: paginas.map(({ arquivoId, numero, imagem }) => ({ arquivoId, numero, imagem })),
+  };
+}
+
+/** Lê um bloco: até 2 tentativas de resposta válida. Itens ruins viram aviso. */
+async function extrairBloco(
+  analisador: Analisador,
+  entrada: EntradaAnalise,
+  bloco: Bloco,
+  projetoId: string,
+  sinal?: AbortSignal,
+): Promise<Esquadria[]> {
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    const bruto = await comNovaTentativa(() => analisador.extrair(entrada, bloco, sinal));
+    const lista = extracaoSoltaSchema.safeParse(bruto);
+    if (!lista.success) continue;
+
+    const itens: Esquadria[] = [];
+    let ruins = 0;
+    for (const cru of lista.data.itens) {
+      const item = esquadriaIaSchema.safeParse(cru);
+      if (!item.success) {
+        ruins++;
+        continue;
+      }
+      const e = normalizarEsquadria(item.data, projetoId);
+      if (e.imagem.tipo === "projeto" && !e.imagem.origem) e.imagem = { tipo: "ilustrativa" };
+      // Outro material confirmado: fica visível na revisão, mas fora da relação.
+      if (e.material.valor === "outro" && e.material.status === "confirmado") e.incluido = false;
+      itens.push(e);
+    }
+    if (ruins > 0) {
+      itens.push(itemAviso(projetoId, bloco, `${ruins} esquadria(s) da ${descreverPaginas(bloco.paginas)} vieram incompletas da IA. Conferir à mão.`));
+    }
+    return itens;
+  }
+  return [itemAviso(projetoId, bloco, `A ${descreverPaginas(bloco.paginas)} não foi lida: a IA não devolveu dados válidos. Conferir essa parte do projeto à mão.`)];
+}
+
+/** Acha e recorta o desenho de cada item que aponta para a página. */
+async function processarImagensDaPagina(
+  analisador: Analisador,
+  entrada: EntradaAnalise,
+  chave: string,
+  projetoId: string,
+  recortar: NonNullable<OpcoesExecucao["recortar"]>,
+  sinal?: AbortSignal,
+): Promise<void> {
+  const pagina = entrada.paginas.find((p) => `${p.arquivoId}:${p.numero}` === chave);
+  const itens = (await repo.listarItens(projetoId)).filter(
+    (e) => e.imagem.tipo === "projeto" && e.imagem.origem && chavePagina(e.imagem.origem) === chave,
+  );
+  if (!pagina || itens.length === 0) return;
+
+  const codigos = [...new Set(itens.map((e) => e.codigo.valor).filter((c): c is string => !!c))];
+  const resposta = caixasSchema.safeParse(await comNovaTentativa(() => analisador.localizar(pagina, codigos, sinal)));
+  const caixas = new Map(resposta.success ? resposta.data.caixas.map((c) => [c.codigo, c.caixa as Caixa]) : []);
+
+  const atualizados: Esquadria[] = [];
+  for (const e of itens) {
+    const caixa = e.codigo.valor ? caixas.get(e.codigo.valor) : undefined;
+    if (!caixa) {
+      atualizados.push({ ...e, imagem: { tipo: "ilustrativa" } });
+      continue;
+    }
+    const recorte = await recortar(pagina.imagem, caixa);
+    atualizados.push({ ...e, imagem: { tipo: "projeto", origem: { ...e.imagem.origem!, caixa }, recorte } });
+  }
+  await banco.itens.bulkPut(atualizados);
+}
+
+/** Etapa final: junta repetidos, cruza medidas, aplica categorias excluídas e Suprema. */
+async function aplicarRegras(projetoId: string): Promise<void> {
+  const regras = await repo.lerAjuste<RegraSuprema[]>("regras.suprema", REGRAS_SUPREMA);
+  const excluidas = new Set(await repo.lerAjuste<Tipo[]>("categorias.excluidas", CATEGORIAS_PADRAO_EXCLUIDAS));
+  const todos = await repo.listarItens(projetoId);
+  const finais = cruzar(mesclarRepetidos(todos)).map((e) => ({
+    ...e,
+    incluido: e.incluido && !(e.tipo.valor && excluidas.has(e.tipo.valor)),
+    suprema: avaliarSuprema(e, regras),
+  }));
+  const manter = new Set(finais.map((e) => e.id));
+  await banco.transaction("rw", banco.itens, async () => {
+    await banco.itens.bulkDelete(todos.filter((e) => !manter.has(e.id)).map((e) => e.id));
+    await banco.itens.bulkPut(finais);
+  });
+}
+
+export async function executarAnalise(
+  projetoId: string,
+  analisador: Analisador,
+  aoProgresso: (p: Progresso) => void,
+  opcoes: OpcoesExecucao = {},
+): Promise<ResultadoExecucao> {
+  const { recortar = recortarReal, tamanhoBloco = TAMANHO_BLOCO_PADRAO, sinal } = opcoes;
+  if (!(await repo.lerProjeto(projetoId))) throw new Error("Projeto não encontrado.");
+  await repo.atualizarProjeto(projetoId, { etapa: "analisando" });
+  const entrada = await montarEntrada(projetoId);
+
+  let progresso = await repo.lerProgresso(projetoId);
+  const salvar = async (p: ProgressoSalvo) => {
+    progresso = p;
+    await repo.gravarProgresso(p);
+  };
+
+  try {
+    // 1. Mapa (só na primeira vez; depois é reaproveitado)
+    if (!progresso || progresso.etapa === "concluido") {
+      aoProgresso({ etapa: "mapa", concluido: 0, total: 1, mensagem: "Lendo as páginas do projeto" });
+      const mapa = mapaSchema.safeParse(await comNovaTentativa(() => analisador.mapear(entrada, sinal)));
+      const paginasMapa: MapaProjeto = mapa.success
+        ? mapa.data
+        : { paginas: entrada.paginas.map((p) => ({ arquivoId: p.arquivoId, pagina: p.numero, tipo: "outro", temEsquadria: true })) };
+      const blocos = montarBlocos(paginasMapa, tamanhoBloco);
+      await salvar({ projetoId, etapa: "extracao", concluido: 0, total: blocos.length, pendente: blocos.map((b) => b.id), dados: { blocos } });
+    }
+
+    // 2. Extração, bloco a bloco
+    if (progresso!.etapa === "extracao") {
+      const { blocos } = progresso!.dados as DadosProgresso;
+      for (const id of [...progresso!.pendente]) {
+        const bloco = blocos.find((b) => b.id === id)!;
+        const p = progresso!;
+        aoProgresso({ etapa: "extracao", concluido: p.concluido, total: p.total, mensagem: `Lendo esquadrias da ${descreverPaginas(bloco.paginas)}` });
+        await repo.salvarItens(projetoId, await extrairBloco(analisador, entrada, bloco, projetoId, sinal));
+        await salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== id) });
+      }
+      const itens = await repo.listarItens(projetoId);
+      const paginasComImagem = [
+        ...new Set(itens.filter((e) => e.imagem.tipo === "projeto" && e.imagem.origem).map((e) => chavePagina(e.imagem.origem!))),
+      ];
+      await salvar({ ...progresso!, etapa: "imagens", concluido: 0, total: paginasComImagem.length, pendente: paginasComImagem });
+    }
+
+    // 3. Imagens das esquadrias
+    if (progresso!.etapa === "imagens") {
+      for (const chave of [...progresso!.pendente]) {
+        const p = progresso!;
+        aoProgresso({ etapa: "imagens", concluido: p.concluido, total: p.total, mensagem: "Recortando os desenhos das esquadrias" });
+        await processarImagensDaPagina(analisador, entrada, chave, projetoId, recortar, sinal);
+        await salvar({ ...p, concluido: p.concluido + 1, pendente: p.pendente.filter((x) => x !== chave) });
+      }
+      await salvar({ ...progresso!, etapa: "regras", concluido: 0, total: 1, pendente: [] });
+    }
+
+    // 4. Regras
+    aoProgresso({ etapa: "regras", concluido: 0, total: 1, mensagem: "Conferindo medidas e linha Suprema" });
+    await aplicarRegras(projetoId);
+    await salvar({ ...progresso!, etapa: "concluido", concluido: 1, total: 1, pendente: [] });
+    await repo.atualizarProjeto(projetoId, { etapa: "revisao" });
+    return "concluido";
+  } catch (erro) {
+    if (erro instanceof LimiteDiarioError) return "limite_diario";
+    throw erro;
+  }
+}

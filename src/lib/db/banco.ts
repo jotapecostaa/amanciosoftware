@@ -41,6 +41,8 @@ export interface ProgressoSalvo {
   concluido: number;
   total: number;
   pendente: string[];
+  /** Dados da análise guardados entre execuções (mapa e blocos). */
+  dados?: unknown;
 }
 
 export class BancoScan extends Dexie {

@@ -1,0 +1,118 @@
+// @vitest-environment node
+/**
+ * Execução completa da análise com IA simulada: blocos, validação, retomada
+ * depois do limite diário, regras e imagens.
+ */
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { criarAnalisadorSimulado } from "../../src/lib/analise/simulado";
+import { executarAnalise } from "../../src/lib/analise/executar";
+import type { EsquadriaIa } from "../../src/lib/dominio/esquemas";
+import { banco } from "../../src/lib/db/banco";
+import * as repo from "../../src/lib/db/repositorio";
+
+const recortarFalso = async () => new Blob(["recorte"], { type: "image/webp" });
+const semProgresso = () => {};
+
+function itemIa(codigo: string, pagina: number, sobrescrever: Partial<EsquadriaIa> = {}): EsquadriaIa {
+  const origem = { arquivoId: "ARQ", pagina, trecho: `${codigo} 120x100` };
+  return {
+    codigo: { valor: codigo, status: "confirmado", origem },
+    ambiente: { valor: "Quarto 1", status: "confirmado", origem },
+    tipo: { valor: "janela", status: "confirmado", origem },
+    modelo: { valor: "correr 2 folhas", status: "confirmado", origem },
+    material: { valor: "aluminio", status: "confirmado", origem },
+    quantidade: { valor: 1, status: "confirmado", origem },
+    medida: { valor: { largura: 1200, altura: 1000, referencia: "vao" }, status: "confirmado", origem },
+    vidro: { valor: "incolor", status: "confirmado", origem },
+    acabamento: { valor: "branco", status: "confirmado", origem },
+    persiana: { valor: null, status: "conferir", base: "Não informado no projeto" },
+    imagem: { tipo: "projeto", origem: { arquivoId: "ARQ", pagina } },
+    observacoesWVetro: "",
+    ...sobrescrever,
+  };
+}
+
+/** Projeto com 1 arquivo de 3 páginas; os itens apontam para o id real do arquivo. */
+async function projetoComPaginas() {
+  const p = await repo.criarProjeto({ cliente: "Teste", numeroOrcamento: "1" });
+  const arq = await repo.salvarArquivo(p.id, { nome: "a.pdf", mime: "application/pdf", blob: new Blob(["%PDF"]), paginas: 3 });
+  await repo.salvarPaginas(arq.id, [1, 2, 3].map((numero) => ({ numero, imagem: new Blob([`p${numero}`]), largura: 100, altura: 100 })));
+  const comArquivo = (e: EsquadriaIa): EsquadriaIa => JSON.parse(JSON.stringify(e).replaceAll('"ARQ"', `"${arq.id}"`));
+  return { projetoId: p.id, comArquivo };
+}
+
+beforeEach(async () => {
+  await Promise.all(banco.tables.map((t) => t.clear()));
+});
+
+describe("executarAnalise", () => {
+  it("salva os itens válidos com Suprema avaliada, imagem recortada e projeto em revisão", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const ia = criarAnalisadorSimulado([itemIa("J01", 1), itemIa("J02", 2), itemIa("J03", 3)].map(comArquivo));
+
+    expect(await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso })).toBe("concluido");
+
+    const itens = await repo.listarItens(projetoId);
+    expect(itens.map((e) => e.codigo.valor).sort()).toEqual(["J01", "J02", "J03"]);
+    for (const e of itens) {
+      expect(e.incluido).toBe(true);
+      expect(e.suprema.nota).not.toBe("Ainda não avaliada");
+      expect(e.imagem.tipo).toBe("projeto");
+      expect(e.imagem.origem?.caixa).toHaveLength(4);
+      expect(await e.imagem.recorte?.text()).toBe("recorte");
+    }
+    expect((await repo.lerProjeto(projetoId))?.etapa).toBe("revisao");
+  });
+
+  it("'confirmado' sem origem vindo da IA é salvo como 'conferir'", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const semOrigem = itemIa("J01", 1, { medida: { valor: { largura: 1200, altura: 1000, referencia: "vao" }, status: "confirmado" } });
+    await executarAnalise(projetoId, criarAnalisadorSimulado([comArquivo(semOrigem)]), semProgresso, { recortar: recortarFalso });
+    const [e] = await repo.listarItens(projetoId);
+    expect(e?.medida.status).toBe("conferir");
+  });
+
+  it("resposta inválida duas vezes num bloco: aviso 'conferir' para aquelas páginas, resto intacto", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const ia = criarAnalisadorSimulado([itemIa("J01", 1), itemIa("J02", 2)].map(comArquivo), { paginaComRespostaInvalida: 1 });
+
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 });
+
+    const itens = await repo.listarItens(projetoId);
+    const aviso = itens.find((e) => e.codigo.valor === null);
+    expect(aviso?.codigo.status).toBe("conferir");
+    expect(aviso?.codigo.base).toMatch(/página 1/i);
+    expect(itens.some((e) => e.codigo.valor === "J02")).toBe(true);
+  });
+
+  it("limite diário: para, guarda o que já leu e continua do bloco pendente na próxima vez", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const itens = [itemIa("J01", 1), itemIa("J02", 2), itemIa("J03", 3)].map(comArquivo);
+
+    const primeira = criarAnalisadorSimulado(itens, { falharComLimiteDiarioApos: 1 });
+    expect(await executarAnalise(projetoId, primeira, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 })).toBe("limite_diario");
+    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor)).toEqual(["J01"]);
+
+    const segunda = criarAnalisadorSimulado(itens);
+    expect(await executarAnalise(projetoId, segunda, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 })).toBe("concluido");
+    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor).sort()).toEqual(["J01", "J02", "J03"]);
+    expect(segunda.chamadas.mapear).toBe(0); // o mapa da primeira vez foi reaproveitado
+  });
+
+  it("esquadria de outro material entra fora da relação (visível na revisão)", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const madeira = itemIa("P02", 2, { material: { valor: "outro", status: "confirmado", origem: { arquivoId: "ARQ", pagina: 2, trecho: "Madeira" } } });
+    await executarAnalise(projetoId, criarAnalisadorSimulado([comArquivo(madeira)]), semProgresso, { recortar: recortarFalso });
+    const [e] = await repo.listarItens(projetoId);
+    expect(e?.incluido).toBe(false);
+  });
+
+  it("sem caixa achada na página, a imagem vira ilustrativa", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const ia = criarAnalisadorSimulado([comArquivo(itemIa("J01", 1))], { caixas: {} });
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso });
+    const [e] = await repo.listarItens(projetoId);
+    expect(e?.imagem.tipo).toBe("ilustrativa");
+  });
+});

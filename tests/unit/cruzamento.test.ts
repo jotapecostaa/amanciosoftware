@@ -2,7 +2,7 @@
  * Cruzamento entre ocorrências do mesmo código (ex.: planta × quadro de esquadrias).
  */
 import { describe, expect, it } from "vitest";
-import { cruzar } from "../../src/lib/regras/cruzamento";
+import { cruzar, mesclarRepetidos } from "../../src/lib/regras/cruzamento";
 import { campoOk, esquadria } from "./fabrica";
 import type { Medida } from "../../src/lib/dominio/tipos";
 
@@ -29,5 +29,25 @@ describe("cruzar", () => {
   it("códigos diferentes: não muda nada", () => {
     const itens = [esquadria(), esquadria({ codigo: campoOk("J02"), medida: medida(600, 600, 3) })];
     expect(cruzar(itens)).toEqual(itens);
+  });
+});
+
+describe("mesclarRepetidos", () => {
+  it("mesmo código e mesma medida vindos de blocos diferentes viram um item só", () => {
+    const fraco = esquadria({ medida: medida(1200, 1000, 2), vidro: { valor: null, status: "conferir", base: "?" } });
+    const forte = esquadria({ medida: medida(1200, 1000, 5) });
+    const r = mesclarRepetidos([fraco, forte]);
+    expect(r).toHaveLength(1);
+    // fica o item com mais dados confirmados
+    expect(r[0]!.id).toBe(forte.id);
+  });
+
+  it("mesmo código com medidas diferentes: mantém os dois (o cruzar marca para conferir)", () => {
+    expect(mesclarRepetidos([esquadria({ medida: medida(1200, 1000, 2) }), esquadria({ medida: medida(1500, 1000, 5) })])).toHaveLength(2);
+  });
+
+  it("itens sem código nunca são mesclados", () => {
+    const semCodigo = () => esquadria({ codigo: { valor: null, status: "conferir", base: "sem código" } });
+    expect(mesclarRepetidos([semCodigo(), semCodigo()])).toHaveLength(2);
   });
 });

@@ -1,0 +1,65 @@
+/**
+ * Contrato entre o sistema e a IA que lê os projetos.
+ *
+ * O Gemini é a primeira implementação (gemini.ts); o simulado (simulado.ts)
+ * serve para testes e demonstração. Outra IA entra implementando estas três
+ * operações, sem mexer nas telas.
+ *
+ * As respostas voltam "cruas" (unknown) de propósito: quem valida é o
+ * executar.ts, com os esquemas de respostas.ts, num lugar só.
+ */
+import type { Caixa } from "../dominio/tipos";
+
+export type EtapaAnalise = "mapa" | "extracao" | "imagens" | "regras";
+
+export interface Progresso {
+  etapa: EtapaAnalise;
+  concluido: number;
+  total: number;
+  mensagem: string;
+}
+
+export interface ArquivoEntrada {
+  id: string;
+  nome: string;
+  mime: string;
+  blob: Blob;
+}
+
+export interface PaginaEntrada {
+  arquivoId: string;
+  numero: number;
+  /** Página renderizada (WebP). */
+  imagem: Blob;
+}
+
+export interface EntradaAnalise {
+  arquivos: ArquivoEntrada[];
+  paginas: PaginaEntrada[];
+}
+
+export interface RefPagina {
+  arquivoId: string;
+  pagina: number;
+}
+
+/** Grupo de páginas lido numa chamada só. `contexto` = quadro de esquadrias. */
+export interface Bloco {
+  id: string;
+  paginas: RefPagina[];
+  contexto: RefPagina[];
+}
+
+export interface CaixaAchada {
+  codigo: string;
+  caixa: Caixa;
+}
+
+export interface Analisador {
+  /** Classifica as páginas (planta, quadro, fachada...). Resposta: `{ paginas: [...] }`. */
+  mapear(entrada: EntradaAnalise, sinal?: AbortSignal): Promise<unknown>;
+  /** Lê as esquadrias das páginas do bloco. Resposta: `{ itens: EsquadriaIa[] }`. */
+  extrair(entrada: EntradaAnalise, bloco: Bloco, sinal?: AbortSignal): Promise<unknown>;
+  /** Acha o desenho de cada código na página. Resposta: `{ caixas: CaixaAchada[] }`. */
+  localizar(pagina: PaginaEntrada, codigos: string[], sinal?: AbortSignal): Promise<unknown>;
+}

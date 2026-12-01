@@ -1,0 +1,69 @@
+/**
+ * Instruções enviadas à IA em cada operação (spec §7 e §8).
+ *
+ * A IA age como orçamentista experiente de esquadrias de alumínio, mas nunca
+ * afirma o que não está escrito: na dúvida, "conferir" com o motivo.
+ * Texto ajustável nos testes com projetos reais (spec §17).
+ */
+import type { ArquivoEntrada, Bloco, RefPagina } from "./analisador";
+
+const listaArquivos = (arquivos: ArquivoEntrada[]) =>
+  arquivos.map((a) => `- arquivoId "${a.id}": ${a.nome}`).join("\n");
+
+const listaPaginas = (paginas: RefPagina[]) =>
+  paginas.map((p) => `arquivoId "${p.arquivoId}", página ${p.pagina}`).join("; ");
+
+const PAPEL = `Você é um orçamentista experiente de uma fábrica de esquadrias de alumínio no Brasil (Amancio Esquadrias), que lança orçamentos no sistema W.Vetro.`;
+
+export function instrucaoMapa(arquivos: ArquivoEntrada[]): string {
+  return `${PAPEL}
+
+Arquivos do projeto (os PDFs e fotos vêm anexados, na mesma ordem):
+${listaArquivos(arquivos)}
+
+Classifique CADA página de cada arquivo (foto = 1 página):
+- tipo: planta, quadro (quadro/relação/tabela de esquadrias), fachada, corte, detalhe, memorial, foto ou outro;
+- temEsquadria: true se a página mostra, cota ou lista janelas, portas, portas-janela, maxim-ar, basculantes ou fachadas.
+Páginas começam em 1. Use exatamente os arquivoId acima.`;
+}
+
+export function instrucaoExtracao(arquivos: ArquivoEntrada[], bloco: Bloco): string {
+  const contexto = bloco.contexto.length
+    ? `\nUse também como CONSULTA (sem listar itens só por estarem nelas): ${listaPaginas(bloco.contexto)}.`
+    : "";
+  return `${PAPEL}
+
+Arquivos do projeto (anexados, na mesma ordem):
+${listaArquivos(arquivos)}
+
+Leia SOMENTE estas páginas: ${listaPaginas(bloco.paginas)}.${contexto}
+
+Liste as esquadrias que aparecem nessas páginas, UMA POR CÓDIGO (J01, P01, PJ01...).
+
+REGRAS — siga todas:
+1. Só esquadrias de ALUMÍNIO interessam. Outro material escrito (madeira, PVC, ferro): material "outro", status "confirmado", com o trecho. Material não escrito: material null, status "conferir", base "Material não informado — pode não ser alumínio". Nunca suponha alumínio.
+2. Todo campo tem status:
+   - "confirmado" só se está ESCRITO no projeto; preencha origem {arquivoId, pagina, trecho} com o texto exato.
+   - "estimado" quando você deduz; diga a base em uma frase e a confiança (alta, media, baixa).
+   - "conferir" quando não há informação ou há contradição; valor null e o motivo em base.
+3. Medidas SEMPRE em milímetros (1,20 m = 1200; 120 cm = 1200). Em referencia diga se é do "vao" ou da "esquadria"; se o projeto não disser, "nao_informado".
+4. Medida faltando — estime nesta ordem e pare no primeiro nível possível:
+   a) cota escrita em outra página; b) escala da planta e cotas do ambiente; c) proporção com paredes e outras esquadrias de medida conhecida; d) medida típica do tipo e ambiente (ex.: janela de quarto 1200–1500 × 1000–1200 mm; maxim-ar de banheiro 600–800 × 600–800 mm; porta de giro interna 700–900 × 2100 mm; porta de correr de sala 2000–3000 × 2100–2200 mm).
+   Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
+5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").
+6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro. modelo: descrição curta (ex.: "janela de correr 2 folhas", "maxim-ar 1 folha").
+7. vidro e acabamento: como escrito; sem informação, "conferir".
+8. persiana integrada: "sim" ou "nao" só se o projeto disser; senão valor null, status "conferir", base "Não informado no projeto".
+9. imagem: "projeto" se existe um desenho (vista, elevação ou detalhe) dessa esquadria; aponte a página em imagem.origem. Sem desenho: "ilustrativa".
+10. observacoesWVetro: dicas curtas para achar o modelo no W.Vetro (tipologia, nº de folhas, fixos, bandeira, sentido de abertura, o que conferir).
+11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".`;
+}
+
+export function instrucaoLocalizar(codigos: string[]): string {
+  return `${PAPEL}
+
+Na imagem desta página do projeto, localize o desenho de cada esquadria: ${codigos.join(", ")}.
+Prefira a vista/elevação da esquadria; se não houver, use o símbolo dela na planta com o rótulo.
+Para cada código achado devolva a caixa [ymin, xmin, ymax, xmax] em escala de 0 a 1000.
+Código não achado: não inclua.`;
+}
