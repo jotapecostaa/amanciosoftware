@@ -4,7 +4,7 @@
  * corrigir ou confirmar. Salva ao sair do campo.
  */
 import { Check, Crop, Image as IconeImagem, MinusCircle, PlusCircle, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Selo } from "../../components/Selo";
 import { Botao } from "../../components/ui/Botao";
 import { CLASSE_ENTRADA } from "../../components/ui/Campo";
@@ -101,10 +101,15 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
   );
 
   const medida = item.medida.valor;
+  // Item sem medida: a primeira dimensão digitada espera a outra antes de salvar.
+  const [rascunho, setRascunho] = useState<Partial<Medida>>({});
   const salvarMedida = (parcial: Partial<Medida>) => {
     const base: Medida = medida ?? { largura: 0, altura: 0, referencia: "nao_informado" };
-    const nova = { ...base, ...parcial };
-    if (nova.largura > 0 && nova.altura > 0) salvar("medida", nova);
+    const nova = { ...base, ...rascunho, ...parcial };
+    if (nova.largura > 0 && nova.altura > 0) {
+      setRascunho({});
+      salvar("medida", nova);
+    } else setRascunho((r) => ({ ...r, ...parcial }));
   };
   const numeroMm = (dim: "largura" | "altura", rotulo: string) => (
     <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-suave">
@@ -115,7 +120,7 @@ export function EditorItem({ item, regras, aoSalvar, aoFocarOrigem, aoAjustarRec
         inputMode="numeric"
         min={1}
         step={1}
-        defaultValue={medida?.[dim] ?? ""}
+        defaultValue={medida?.[dim] ?? rascunho[dim] ?? ""}
         onBlur={(e) => {
           const n = Math.round(Number(e.target.value));
           if (n > 0 && n !== medida?.[dim]) salvarMedida({ [dim]: n });

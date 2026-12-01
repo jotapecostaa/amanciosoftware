@@ -51,3 +51,14 @@ test("no celular (375px) vira abas Itens | Página, sem rolagem lateral", async 
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBe(0);
 });
+
+test("item sem medida: digitar largura e depois altura salva a medida", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: "Adicionar item" }).click();
+  const grupo = page.getByRole("group", { name: "Medida" });
+  await grupo.getByLabel("Largura (mm)").fill("900");
+  await grupo.getByLabel("Largura (mm)").blur();
+  await grupo.getByLabel("Altura (mm)").fill("2100");
+  await grupo.getByLabel("Altura (mm)").blur();
+  await expect(page.getByRole("button", { name: /^Sem código/ })).toContainText("900 × 2.100 mm");
+});

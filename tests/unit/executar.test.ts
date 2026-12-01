@@ -115,4 +115,14 @@ describe("executarAnalise", () => {
     const [e] = await repo.listarItens(projetoId);
     expect(e?.imagem.tipo).toBe("ilustrativa");
   });
+
+  it("projeto já concluído: não roda de novo (não duplica itens nem gasta cota)", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas();
+    const itens = [itemIa("J01", 1)].map(comArquivo);
+    await executarAnalise(projetoId, criarAnalisadorSimulado(itens), semProgresso, { recortar: recortarFalso });
+    const segunda = criarAnalisadorSimulado(itens);
+    expect(await executarAnalise(projetoId, segunda, semProgresso, { recortar: recortarFalso })).toBe("concluido");
+    expect(segunda.chamadas.extrair).toBe(0);
+    expect(await repo.listarItens(projetoId)).toHaveLength(1);
+  });
 });

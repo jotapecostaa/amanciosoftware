@@ -176,10 +176,13 @@ export async function executarAnalise(
 ): Promise<ResultadoExecucao> {
   const { recortar = recortarReal, tamanhoBloco = TAMANHO_BLOCO_PADRAO, sinal } = opcoes;
   if (!(await repo.lerProjeto(projetoId))) throw new Error("Projeto não encontrado.");
+  let progresso = await repo.lerProgresso(projetoId);
+  // Já concluída: não lê de novo (duplicaria itens e gastaria a cota do Gemini).
+  if (progresso?.etapa === "concluido") return "concluido";
+
   await repo.atualizarProjeto(projetoId, { etapa: "analisando" });
   const entrada = await montarEntrada(projetoId);
 
-  let progresso = await repo.lerProgresso(projetoId);
   const salvar = async (p: ProgressoSalvo) => {
     progresso = p;
     await repo.gravarProgresso(p);
@@ -187,7 +190,7 @@ export async function executarAnalise(
 
   try {
     // 1. Mapa (só na primeira vez; depois é reaproveitado)
-    if (!progresso || progresso.etapa === "concluido") {
+    if (!progresso) {
       aoProgresso({ etapa: "mapa", concluido: 0, total: 1, mensagem: "Lendo as páginas do projeto" });
       const mapa = mapaSchema.safeParse(await comNovaTentativa(() => analisador.mapear(entrada, sinal)));
       const paginasMapa: MapaProjeto = mapa.success
