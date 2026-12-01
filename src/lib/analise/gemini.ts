@@ -33,15 +33,16 @@ export interface ConfigGemini {
 const ESPERAS_LOTADO_MS = [5_000, 15_000];
 
 /**
- * Modelos Flash do plano grátis (tabela "Free Tier" de ai.google.dev/gemini-api/docs/pricing,
- * conferida em 01/12/2026). Em ordem de preferência: o primeiro lê melhor plantas;
- * o Flash-Lite é o mais rápido e com mais cota, mas erra mais em desenho técnico.
+ * Modelos Flash do plano grátis para a lista de Ajustes (tabela "Free Tier" de
+ * ai.google.dev/gemini-api/docs/pricing, conferida em 01/12/2026; o 2.5 Flash saiu:
+ * o Google não libera mais para chaves novas). O primeiro lê melhor plantas; o
+ * Flash-Lite é mais rápido, mas erra mais em desenho técnico (nunca vira reserva).
+ * As reservas de verdade vêm da lista de modelos da própria chave (models.list).
  */
 export const MODELOS_GRATIS = [
   { id: "gemini-3.8-flash", rotulo: "Gemini 3.8 Flash (recomendado)", reserva: true },
   { id: "gemini-3.6-flash", rotulo: "Gemini 3.6 Flash", reserva: true },
   { id: "gemini-3.5-flash-lite", rotulo: "Gemini 3.5 Flash-Lite (mais rápido)", reserva: false },
-  { id: "gemini-2.5-flash", rotulo: "Gemini 2.5 Flash (reserva)", reserva: true },
 ] as const;
 
 /** Modelo usado quando a pessoa não escolheu outro em Ajustes. */
@@ -67,11 +68,55 @@ export type ResultadoTeste =
  */
 const TROCAR_MODELO = new Set<ErroGemini["motivo"]>(["sobrecarregado", "modelo_inexistente", "modelo_sem_cota", "limite_dia"]);
 
+/** "gemini-3.8-flash" → [3, 8]. Só Flash estável (sem lite, preview, tts, live, latest...). */
+function versaoFlash(nome: string): number[] | null {
+  const achado = /^gemini-(\d+(?:\.\d+)*)-flash$/.exec(nome);
+  return achado ? achado[1]!.split(".").map(Number) : null;
+}
+
 /**
- * O modelo escolhido primeiro, depois as reservas do mesmo nível (Flash), na ordem de
- * preferência. O Flash-Lite nunca entra como reserva: erra mais em desenho técnico.
+ * Reservas de mesmo nível a partir dos modelos que a chave tem: Flash estáveis,
+ * do mais novo para o mais antigo, sem o modelo escolhido. (Flash-Lite nunca.)
  */
-const cadeiaDeModelos = (modelo: string) => [modelo, ...MODELOS_GRATIS.filter((m) => m.reserva && m.id !== modelo).map((m) => m.id)];
+export function escolherReservas(nomes: string[], escolhido: string): string[] {
+  const comVersao = nomes.flatMap((n) => {
+    const v = versaoFlash(n);
+    return v && n !== escolhido ? [{ n, v }] : [];
+  });
+  comVersao.sort((a, b) => {
+    for (let i = 0; i < Math.max(a.v.length, b.v.length); i++) {
+      const d = (b.v[i] ?? 0) - (a.v[i] ?? 0);
+      if (d) return d;
+    }
+    return 0;
+  });
+  return [...new Set(comVersao.map((x) => x.n))];
+}
+
+/** Modelos que a chave pode usar para gerar (consulta grátis, não gasta cota). null = não deu para listar. */
+async function modelosDaChave(ai: GoogleGenAI): Promise<string[] | null> {
+  try {
+    const nomes: string[] = [];
+    for await (const m of await ai.models.list({ config: { pageSize: 200 } })) {
+      if (m.name && (!m.supportedActions || m.supportedActions.includes("generateContent"))) nomes.push(m.name.replace(/^models\//, ""));
+    }
+    return nomes;
+  } catch {
+    return null;
+  }
+}
+
+/** O escolhido primeiro, depois as reservas (as da chave; sem lista, as de fábrica). */
+async function montarCadeia(ai: GoogleGenAI, modelo: string): Promise<string[]> {
+  const daChave = await modelosDaChave(ai);
+  const reservas = daChave ? escolherReservas(daChave, modelo) : MODELOS_GRATIS.filter((m) => m.reserva && m.id !== modelo).map((m) => m.id);
+  return [modelo, ...reservas];
+}
+
+/** O erro que importa para a pessoa: lotado primeiro (passa sozinho); senão, o do modelo escolhido. */
+function erroPrincipal(erros: unknown[]): unknown {
+  return erros.find((e) => explicarErroGemini(e).motivo === "sobrecarregado") ?? erros[0];
+}
 
 /**
  * Confere chave e modelo com uma geração mínima (1 consulta da cota): só listar o
@@ -81,7 +126,7 @@ const cadeiaDeModelos = (modelo: string) => [modelo, ...MODELOS_GRATIS.filter((m
 export async function testarChaveGemini(chave: string, modelo: string): Promise<ResultadoTeste> {
   const ai = new GoogleGenAI({ apiKey: chave });
   let primeiroErro: ErroGemini | undefined;
-  for (const m of cadeiaDeModelos(modelo)) {
+  for (const m of await montarCadeia(ai, modelo)) {
     try {
       await ai.models.generateContent({ model: m, contents: "Responda apenas: ok", config: { maxOutputTokens: 16 } });
       return m === modelo ? { ok: true, modelo: m, trocou: false } : { ok: true, modelo: m, trocou: true, motivoTroca: primeiroErro?.motivo };
@@ -136,10 +181,10 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   }
 
   const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
-  /** Modelos que não servem nesta análise (sem cota, inexistente, cota do dia no fim). */
-  const descartados = new Set<string>();
-  /** Último erro de modelo descartado (devolvido se não sobrar nenhum modelo). */
-  let erroPermanente: unknown;
+  /** Escolhido + reservas da chave (montada uma vez, na primeira consulta). */
+  let cadeia: Promise<string[]> | undefined;
+  /** Modelos que não servem nesta análise (sem cota, inexistente, cota do dia no fim) e o erro de cada. */
+  const descartados = new Map<string, unknown>();
 
   /**
    * Uma chamada com resposta em formato fixo. Devolve o JSON (ou null se não for JSON).
@@ -147,13 +192,15 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
    *  - lotado (503): espera e tenta de novo o mesmo modelo; persistindo, usa a próxima
    *    reserva Flash só nesta chamada (a seguinte volta ao melhor modelo);
    *  - sem cota / inexistente / cota do dia: descarta o modelo nesta análise.
-   * Todos falharam: sobe o último erro (a fila em fila.ts espera e tenta de novo).
+   * Todos falharam: sobe o erro que importa (lotado, ou o do modelo escolhido);
+   * a fila em fila.ts espera e tenta de novo.
    */
   async function pedir(partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal): Promise<unknown> {
-    let ultimoErro: unknown = erroPermanente;
-    const cadeia = cadeiaDeModelos(config.modelo).filter((m) => !descartados.has(m));
-    for (const [i, modelo] of cadeia.entries()) {
-      const tentativas = i === 0 ? esperas.length + 1 : 2;
+    cadeia ??= montarCadeia(ai, config.modelo);
+    const todos = await cadeia;
+    const erros: unknown[] = todos.filter((m) => descartados.has(m)).map((m) => descartados.get(m));
+    for (const [i, modelo] of todos.filter((m) => !descartados.has(m)).entries()) {
+      const tentativas = i === 0 && modelo === config.modelo ? esperas.length + 1 : 2;
       for (let t = 0; t < tentativas; t++) {
         try {
           const resposta = await ai.models.generateContent({
@@ -170,17 +217,18 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
         } catch (erro) {
           const { motivo } = explicarErroGemini(erro);
           if (!TROCAR_MODELO.has(motivo)) throw erro;
-          ultimoErro = erro;
           if (motivo !== "sobrecarregado") {
-            descartados.add(modelo);
-            erroPermanente = erro;
+            descartados.set(modelo, erro);
+            erros.push(erro);
             break;
           }
-          if (t < tentativas - 1) await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
+          if (t === tentativas - 1) erros.push(erro);
+          else await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
         }
       }
     }
-    throw ultimoErro;
+    // `erros` já está na ordem da cadeia: o do modelo escolhido vem primeiro.
+    throw erroPrincipal(erros);
   }
 
   return {

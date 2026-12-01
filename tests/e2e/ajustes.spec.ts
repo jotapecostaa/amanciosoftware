@@ -34,7 +34,7 @@ test("modelo do Gemini vem numa lista de modelos grátis, com o recomendado prim
   await page.goto("/ajustes");
   const modelo = page.getByLabel("Modelo");
   await expect(modelo).toHaveValue("gemini-3.8-flash");
-  await expect(modelo.locator("option")).toHaveCount(4);
+  await expect(modelo.locator("option")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Testar e salvar" })).toBeDisabled(); // sem chave
 });
 

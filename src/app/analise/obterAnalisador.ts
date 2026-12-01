@@ -10,8 +10,8 @@ import { lerAjuste } from "../../lib/db/repositorio";
 export const AJUSTE_CHAVE = "gemini.chave";
 export const AJUSTE_MODELO = "gemini.modelo";
 
-/** Padrão antigo (até 12/2026): o apelido deixou de valer no plano grátis. */
-const MODELOS_ANTIGOS = new Set(["gemini-flash-latest"]);
+/** Modelos que saíram do plano grátis (12/2026): quem tinha salvo passa para o padrão atual. */
+const MODELOS_ANTIGOS = new Set(["gemini-flash-latest", "gemini-2.5-flash"]);
 
 /** Modelo salvo em Ajustes; o padrão antigo vira o padrão atual. */
 export async function lerModelo(): Promise<string> {

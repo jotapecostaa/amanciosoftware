@@ -8,6 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const upload = vi.fn();
 const get = vi.fn();
 const generateContent = vi.fn();
+const listar = vi.fn();
+/** Modelos que a chave "tem" no Google (models.list), como o SDK devolve. */
+const modelosDaChave = (nomes: string[]) =>
+  (async function* () {
+    for (const n of nomes) yield { name: `models/${n}`, supportedActions: ["generateContent"] };
+  })();
 
 vi.mock("@google/genai", async (original) => {
   const real = await original<typeof import("@google/genai")>();
@@ -15,12 +21,19 @@ vi.mock("@google/genai", async (original) => {
     ...real,
     GoogleGenAI: class {
       files = { upload, get };
-      models = { generateContent };
+      models = { generateContent, list: listar };
     },
   };
 });
 
-const { criarAnalisadorGemini, testarChaveGemini } = await import("../../src/lib/analise/gemini");
+const { criarAnalisadorGemini, escolherReservas, testarChaveGemini } = await import("../../src/lib/analise/gemini");
+
+describe("escolherReservas (modelos Flash que a chave tem)", () => {
+  it("só Flash estáveis, do mais novo para o mais antigo, sem Lite/preview/TTS e sem o escolhido", () => {
+    const nomes = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.8-flash-tts", "gemini-4-hydrogen", "gemini-flash-latest", "gemini-10.1-flash"];
+    expect(escolherReservas(nomes, "gemini-3.8-flash")).toEqual(["gemini-10.1-flash", "gemini-3.6-flash", "gemini-2.5-flash"]);
+  });
+});
 
 const entrada = {
   arquivos: [
@@ -36,6 +49,7 @@ const bloco = { id: "b", paginas: [{ arquivoId: "pdf1", pagina: 1 }], contexto: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listar.mockImplementation(async () => modelosDaChave(["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-embedding-2"]));
   upload.mockResolvedValue({ name: "files/1", uri: "https://gemini/files/1", mimeType: "application/pdf", state: "ACTIVE" });
   generateContent.mockResolvedValue({ text: '{"itens":[]}' });
 });
@@ -103,7 +117,24 @@ describe("criarAnalisadorGemini", () => {
     await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 503 });
     const modelos = generateContent.mock.calls.map((c) => c[0].model);
     expect(modelos).not.toContain("gemini-3.5-flash-lite");
-    expect(new Set(modelos)).toEqual(new Set(["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]));
+    expect(new Set(modelos)).toEqual(new Set(["gemini-3.8-flash", "gemini-3.6-flash"]));
+  });
+
+  it("mostra o erro que importa: o principal lotado, não o 'não existe' de uma reserva", async () => {
+    listar.mockImplementation(async () => modelosDaChave(["gemini-3.8-flash", "gemini-2.5-flash"]));
+    generateContent.mockImplementation(async ({ model }: { model: string }) => {
+      throw model === "gemini-2.5-flash" ? Object.assign(new Error("models/gemini-2.5-flash is no longer available to new users"), { status: 404 }) : cheio();
+    });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("sem conseguir listar os modelos: usa as reservas de fábrica", async () => {
+    listar.mockRejectedValue(new Error("rede"));
+    generateContent.mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    await ia.extrair(entrada, bloco);
+    expect(generateContent.mock.calls.at(-1)![0].model).toBe("gemini-3.6-flash");
   });
 
   it("modelo sem cota no grátis: sai da lista nesta análise (não insiste a cada consulta)", async () => {
