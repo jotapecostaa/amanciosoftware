@@ -236,4 +236,16 @@ describe("executarAnalise", () => {
     await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso });
     expect(ia.chamadas.extrair).toBe(3); // 4 + 4 + 1
   });
+
+  it("análise parada com parte antiga grande (10 páginas): ao continuar, divide a parte pendente em partes de até 4", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(9);
+    const arquivoId = (await repo.listarArquivos(projetoId))[0]!.id;
+    const paginas = Array.from({ length: 9 }, (_, i) => ({ arquivoId, pagina: i + 1 }));
+    const antigo = { id: paginas.map((p) => `${p.arquivoId}:${p.pagina}`).join(","), paginas, contexto: [] };
+    await repo.gravarProgresso({ projetoId, etapa: "extracao", concluido: 0, total: 1, pendente: [antigo.id], dados: { blocos: [antigo] } });
+    const ia = criarAnalisadorSimulado([1, 5, 9].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    expect(await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso })).toBe("concluido");
+    expect(ia.chamadas.extrair).toBe(3);
+    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor).sort()).toEqual(["J01", "J05", "J09"]);
+  });
 });

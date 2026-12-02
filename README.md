@@ -256,7 +256,7 @@ Tudo gratuito. Versões fixas no `package.json`.
 
 ## Testes
 
-- **265 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
+- **266 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
   `1.200 x 1.000 mm`...), Suprema, cruzamento, banco e backup, análise com retomada
   após limite diário, resposta inválida da IA, geração e leitura do PDF.
 - **48 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,

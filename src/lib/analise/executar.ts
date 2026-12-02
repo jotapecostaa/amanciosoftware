@@ -119,6 +119,24 @@ export function montarBlocos(mapa: MapaProjeto, tamanho: number): Bloco[] {
   return blocos;
 }
 
+/**
+ * Análise parada com partes maiores que o tamanho atual (ex.: de antes, com 10 páginas):
+ * divide as partes ainda pendentes. null = nada a dividir.
+ */
+function dividirPendentes(p: ProgressoSalvo, tamanho: number): ProgressoSalvo | null {
+  const { blocos } = p.dados as DadosProgresso;
+  /** id da parte grande → as partes menores que a substituem. */
+  const partes = new Map<string, Bloco[]>();
+  for (const b of blocos) {
+    if (!p.pendente.includes(b.id) || b.paginas.length <= tamanho) continue;
+    partes.set(b.id, emLotes(b.paginas, tamanho).map((paginas) => ({ id: paginas.map(chavePagina).join(","), paginas, contexto: b.contexto })));
+  }
+  if (partes.size === 0) return null;
+  const novos = blocos.flatMap((b) => partes.get(b.id) ?? [b]);
+  const pendente = p.pendente.flatMap((id) => partes.get(id)?.map((b) => b.id) ?? [id]);
+  return { ...p, total: novos.length, pendente, dados: { ...(p.dados as object), blocos: novos } };
+}
+
 /** Item de aviso quando a IA não conseguiu ler um bloco de páginas. */
 function itemAviso(projetoId: string, bloco: Bloco, motivo: string): Esquadria {
   const primeira = bloco.paginas[0]!;
@@ -307,6 +325,8 @@ export async function executarAnalise(
 
     // 2. Extração, bloco a bloco
     if (progresso!.etapa === "extracao") {
+      const dividido = dividirPendentes(progresso!, tamanhoBloco);
+      if (dividido) await salvar(dividido);
       const { blocos } = progresso!.dados as DadosProgresso;
       await emParalelo([...progresso!.pendente], CONSULTAS_SIMULTANEAS, async (id) => {
         const bloco = blocos.find((b) => b.id === id)!;
