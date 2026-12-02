@@ -90,3 +90,22 @@ test("backup: exporta sem a imagem das páginas e, ao importar, as páginas são
   expect(await pagina.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(1000); // refeita com a largura de sempre
 });
 
+
+test("chave do Groq para o Deca: chave recusada explica; chave boa salva e continua depois de recarregar", async ({ page }) => {
+  let status = 401;
+  // Groq simulado: o teste não fala com o serviço de verdade.
+  await page.route("https://api.groq.com/**", (r) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(status === 200 ? { data: [] } : { error: { message: "Invalid API Key" } }) }));
+  await page.goto("/ajustes");
+  const campo = page.getByLabel("Chave do Groq (opcional)");
+  await expect(campo).toHaveAttribute("type", "password");
+  await campo.fill("gsk_errada");
+  await page.getByRole("button", { name: "Conectar Groq" }).click();
+  await expect(page.getByText("O Groq recusou a chave.")).toBeVisible();
+
+  status = 200;
+  await campo.fill("gsk_boa");
+  await page.getByRole("button", { name: "Conectar Groq" }).click();
+  await expect(page.getByText("O Deca passa a responder pelo Groq")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Chave do Groq (opcional)")).toHaveValue("gsk_boa");
+});

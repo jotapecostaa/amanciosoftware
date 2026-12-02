@@ -65,8 +65,11 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    que ele mudou) e guarda o
    que você conta na **memória**: hábito geral da Amancio ou nota de um projeto só. A memória
    entra também na leitura dos PDFs, como referência: o que o projeto mostra sempre vence.
-   Cada projeto tem a sua conversa. Usa a mesma chave grátis do Gemini (1 consulta por
-   mensagem); conversa e memória ficam no computador e vão no backup (Ajustes → Memória do Deca).
+   Cada projeto tem a sua conversa. Usa a chave grátis do Gemini (1 consulta por mensagem, em
+   modo rápido: pouco raciocínio e no máximo 45 s por tentativa) ou, opcional, a chave grátis do
+   **Groq** (Ajustes → Deca mais rápido), que tem limite próprio e não gasta a cota da análise; se o
+   limite do Groq acabar, o Gemini responde no lugar. Enquanto pensa, mostra se o Google está lotado
+   e tem **Parar**. Conversa e memória ficam no computador e vão no backup (as chaves não vão).
 13. **Cota grátis de hoje**: quantas consultas ao Gemini foram feitas hoje, por modelo, e
    quando renova (meia-noite do Pacífico, 04:00 ou 05:00 de Brasília). O Google não informa
    quanto resta; o limite do dia aparece quando o próprio Google avisa, ou você digita o
@@ -252,10 +255,10 @@ Tudo gratuito. Versões fixas no `package.json`.
 
 ## Testes
 
-- **249 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
+- **258 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
   `1.200 x 1.000 mm`...), Suprema, cruzamento, banco e backup, análise com retomada
   após limite diário, resposta inválida da IA, geração e leitura do PDF.
-- **47 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
+- **48 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
   revisão (edição, desfazer, próximo a conferir, zoom, copiar, atalhos, celular),
   relação (PDF, planilha, imprimir), ajustes, início. 23 deles também na versão de produção.
 - **Varredura completa:** 5 telas × 320/375/768/1024/1440 px, sem

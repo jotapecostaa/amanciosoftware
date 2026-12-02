@@ -12,7 +12,7 @@
  * O PDF enviado fica anotado (`envios`): na próxima rodada (Continuar, Tentar de novo)
  * ele é conferido no Google com `files.get` e reaproveitado, sem subir de novo.
  */
-import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
 import type { z } from "zod";
 import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
 import { explicarErroGemini, type ErroGemini } from "./errosGemini";
@@ -157,7 +157,24 @@ export interface PedidoGemini {
   /** Instrução de sistema (quem a IA é, regras da conversa). */
   sistema?: string;
   sinal?: AbortSignal;
+  /** Conversa (Deca): pouco raciocínio antes de responder. Os Gemini 3 pensam muito por padrão (lento para chat). */
+  rapido?: boolean;
+  /** Tempo máximo de cada tentativa, em ms. Passou: ErroDemorou. */
+  limiteMs?: number;
+  /** Avisado antes de esperar para tentar de novo um modelo lotado (modelo, espera em ms). */
+  aoEsperar?: (modelo: string, esperaMs: number) => void;
 }
+
+/** O Google não respondeu dentro do tempo limite. */
+export class ErroDemorou extends Error {
+  constructor(segundos: number) {
+    super(`O Google não respondeu em ${segundos} s. Tente de novo; se continuar, pode ser a internet ou o Google lotado.`);
+    this.name = "ErroDemorou";
+  }
+}
+
+/** Gemini 3 ou mais novo (aceita thinkingLevel; o 2.5 só aceita thinkingBudget). */
+const aceitaNivelDeRaciocinio = (modelo: string) => Number(/^gemini-(\d+)/.exec(modelo)?.[1] ?? 0) >= 3;
 
 /**
  * Faz pedidos com a cadeia de modelos (escolhido + reservas da chave). Devolve o JSON
@@ -175,13 +192,14 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
   /** Modelos que não servem aqui (sem cota, inexistente, cota do dia no fim) e o erro de cada. */
   const descartados = new Map<string, unknown>();
 
-  return async function pedir({ contents, schema, sistema, sinal }: PedidoGemini): Promise<unknown> {
+  return async function pedir({ contents, schema, sistema, sinal, rapido, limiteMs, aoEsperar }: PedidoGemini): Promise<unknown> {
     cadeia ??= montarCadeia(ai, config.modelo);
     const todos = await cadeia;
     const erros: unknown[] = todos.filter((m) => descartados.has(m)).map((m) => descartados.get(m));
     for (const [i, modelo] of todos.filter((m) => !descartados.has(m)).entries()) {
       const tentativas = i === 0 && modelo === config.modelo ? esperas.length + 1 : 2;
       for (let t = 0; t < tentativas; t++) {
+        const relogio = limiteMs ? AbortSignal.timeout(limiteMs) : undefined;
         try {
           const resposta = await ai.models.generateContent({
             model: modelo,
@@ -190,13 +208,15 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
               responseMimeType: "application/json",
               responseJsonSchema: paraJsonSchema(schema),
               ...(sistema && { systemInstruction: sistema }),
-              abortSignal: sinal,
+              ...(rapido && aceitaNivelDeRaciocinio(modelo) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
+              abortSignal: relogio ? (sinal ? AbortSignal.any([sinal, relogio]) : relogio) : sinal,
             },
           });
           config.uso?.consulta(modelo);
           if (modelo !== config.modelo) config.aoTrocarModelo?.(modelo);
           return lerJson(resposta.text);
         } catch (erro) {
+          if (relogio?.aborted && !sinal?.aborted) throw new ErroDemorou(Math.round(limiteMs! / 1000));
           avisarCota(config.uso, modelo, erro);
           const { motivo } = explicarErroGemini(erro);
           if (!TROCAR_MODELO.has(motivo)) throw erro;
@@ -206,7 +226,11 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
             break;
           }
           if (t === tentativas - 1) erros.push(erro);
-          else await new Promise((r) => setTimeout(r, esperas[Math.min(t, esperas.length - 1)] ?? 0));
+          else {
+            const espera = esperas[Math.min(t, esperas.length - 1)] ?? 0;
+            aoEsperar?.(modelo, espera);
+            await new Promise((r) => setTimeout(r, espera));
+          }
         }
       }
     }

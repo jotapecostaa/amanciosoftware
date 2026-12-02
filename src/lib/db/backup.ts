@@ -2,7 +2,7 @@
  * Backup do banco local em um arquivo JSON.
  *
  * Imagens e arquivos (Blob) viram texto base64 dentro do JSON e voltam a ser
- * Blob na importação. A chave do Gemini NÃO vai no backup: o arquivo pode ser
+ * Blob na importação. As chaves do Gemini e do Groq NÃO vão no backup: o arquivo pode ser
  * copiado para outro lugar, e a chave se digita de novo em Ajustes.
  *
  * Versão 2: a imagem de cada página NÃO vai (é a maior parte do peso e sai de novo
@@ -32,7 +32,7 @@ const refazerPaginasReal: RefazerPaginas = async (arquivo) => {
   return imagens;
 };
 /** A chave (segurança) e o uso da cota (é deste computador) ficam fora. */
-const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave", "gemini.uso", "gemini.envios"]);
+const CHAVES_FORA_DO_BACKUP = new Set(["gemini.chave", "groq.chave", "gemini.uso", "gemini.envios"]);
 
 interface BlobSerializado {
   __blob: string;

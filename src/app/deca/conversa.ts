@@ -63,6 +63,8 @@ export async function responder(opcoes: {
   projetoId: string | null;
   tela: string;
   sinal?: AbortSignal;
+  /** Recado enquanto espera (Google lotado, Groq sem limite e Gemini no lugar). */
+  aoAviso?: (texto: string) => void;
 }): Promise<{ id: string; desfazer: (Desfazer | undefined)[] }> {
   const { projetoId } = opcoes;
   const projeto = projetoId ? ((await repo.lerProjeto(projetoId)) ?? null) : null;
@@ -77,7 +79,8 @@ export async function responder(opcoes: {
     memorias: memoriasQueValem(todasMemorias, projeto?.id ?? null),
     hoje: hojeLocal(),
   });
-  const bruto = await opcoes.conversador.responder(historicoParaIa(await lerConversa(projetoId)), sistema, opcoes.sinal);
+  const bruto = await opcoes.conversador.responder(historicoParaIa(await lerConversa(projetoId)), sistema, { sinal: opcoes.sinal, aoAviso: opcoes.aoAviso });
+  opcoes.sinal?.throwIfAborted(); // parou: não aplica nada
   const resposta = lerRespostaDeca(bruto);
   if (!resposta) throw new Error("O Deca respondeu fora do formato. Tente de novo.");
 

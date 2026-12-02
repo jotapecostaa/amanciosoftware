@@ -69,8 +69,9 @@ describe("backup", () => {
     expect(await (await repo.listarPaginas(p.id))[0]!.imagem.text()).toBe("pixels");
   });
 
-  it("não leva a chave do Gemini nem os PDFs anotados como enviados (só valem nesta chave)", async () => {
+  it("não leva as chaves (Gemini, Groq) nem os PDFs anotados como enviados (só valem nesta chave)", async () => {
     await repo.gravarAjuste("gemini.chave", "segredo");
+    await repo.gravarAjuste("groq.chave", "gsk_segredo");
     await repo.gravarAjuste("gemini.envios", { a1: { name: "files/enviado", uri: "u", mimeType: "application/pdf" } });
     const texto = await (await exportarBackup()).text();
     expect(texto).not.toContain("segredo");

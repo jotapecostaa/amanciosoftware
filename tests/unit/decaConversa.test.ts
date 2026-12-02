@@ -71,4 +71,15 @@ describe("Deca com a pessoa editando enquanto ele pensa", () => {
     const conversa = await repo.lerAjuste<{ resultados?: { ok: boolean; texto: string }[] }[]>(`deca.conversa.${projetoId}`, []);
     expect(conversa.at(-1)?.resultados?.[0]).toMatchObject({ ok: false });
   });
+
+  it("Parar enquanto pensa: a resposta que chegar depois não muda nada", async () => {
+    const { projetoId, item } = await preparar();
+    const { conversador, soltar } = conversadorLento([{ tipo: "alterar_item", item: "J01", campos: { quantidade: 3 } }]);
+    const controle = new AbortController();
+    const resposta = responder({ conversador, projetoId, tela: "Revisão", sinal: controle.signal });
+    controle.abort();
+    soltar();
+    await expect(resposta).rejects.toMatchObject({ name: "AbortError" });
+    expect((await banco.itens.get(item.id))!.quantidade.valor).toBe(1);
+  });
 });

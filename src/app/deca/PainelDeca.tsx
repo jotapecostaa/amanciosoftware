@@ -5,8 +5,10 @@
  *
  * Fica montado o tempo todo (só some com `hidden`), então a conversa e os
  * "Desfazer" continuam ali ao fechar e abrir de novo.
+ * Enquanto pensa: mostra o que está acontecendo (Google lotado, Gemini no lugar do
+ * Groq) e tem "Parar".
  */
-import { Check, KeyRound, RotateCcw, SendHorizontal, TriangleAlert, X } from "lucide-react";
+import { Check, CircleStop, KeyRound, RotateCcw, SendHorizontal, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useLocation } from "react-router";
 import { Botao } from "../../components/ui/Botao";
@@ -16,7 +18,7 @@ import { useConsulta } from "../../lib/db/useConsulta";
 import { AJUSTE_CHAVE, modoDemonstracao } from "../analise/obterAnalisador";
 import type { Desfazer } from "./acoes";
 import { desfazer, lerConversa, limparConversa, registrarPergunta, responder, type MensagemDeca } from "./conversa";
-import { obterConversador } from "./conversador";
+import { AJUSTE_CHAVE_GROQ, obterConversador } from "./conversador";
 import { CorpoDeca, RostoDeca } from "./Mascote";
 
 interface Props {
@@ -62,11 +64,17 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
   const campoId = useId();
   // Cada projeto tem a sua conversa; sem projeto aberto, a conversa geral.
   const mensagens = useConsulta(() => lerConversa(projetoId), [projetoId]) ?? [];
-  const temChave = useConsulta(async () => modoDemonstracao(search) || !!(await lerAjuste<string>(AJUSTE_CHAVE, "")).trim(), [search]);
+  const temChave = useConsulta(
+    async () => modoDemonstracao(search) || !!(await lerAjuste<string>(AJUSTE_CHAVE, "")).trim() || !!(await lerAjuste<string>(AJUSTE_CHAVE_GROQ, "")).trim(),
+    [search],
+  );
 
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** O que está acontecendo enquanto pensa (Google lotado, Gemini no lugar do Groq). */
+  const [aviso, setAviso] = useState<string | null>(null);
+  const parar = useRef<AbortController | null>(null);
   /** id da resposta → como desfazer cada ação dela (só nesta sessão). */
   const [desfazeres, setDesfazeres] = useState<Record<string, (Desfazer | undefined)[]>>({});
   const [desfeitos, setDesfeitos] = useState<Set<string>>(new Set());
@@ -86,15 +94,19 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
   async function pedirResposta() {
     setErro(null);
     setPensando(true);
+    const controle = new AbortController();
+    parar.current = controle;
     try {
       const conversador = await obterConversador(search);
       if (!conversador) throw new Error("Falta a chave grátis do Gemini em Ajustes.");
-      const r = await responder({ conversador, projetoId, tela });
+      const r = await responder({ conversador, projetoId, tela, sinal: controle.signal, aoAviso: setAviso });
       setDesfazeres((d) => ({ ...d, [r.id]: r.desfazer }));
     } catch (e) {
-      setErro(textoDoErro(e));
+      setErro(controle.signal.aborted ? "Parado. Mande de novo quando quiser." : textoDoErro(e));
     } finally {
+      parar.current = null;
       setPensando(false);
+      setAviso(null);
     }
   }
 
@@ -187,7 +199,7 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
                 <p className="flex items-center gap-2 font-medium">
                   <KeyRound className="size-4 text-estimado" aria-hidden /> Falta a chave grátis do Gemini
                 </p>
-                <p className="mt-1 text-suave">O Deca usa a mesma chave da leitura dos projetos.</p>
+                <p className="mt-1 text-suave">O Deca usa a chave do Gemini da leitura dos projetos, ou a do Groq (opcional, mais rápida).</p>
                 <Botao variante="secundario" para="/ajustes" className="mt-3" onClick={aoFechar}>
                   Abrir Ajustes
                 </Botao>
@@ -241,10 +253,17 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
         </ol>
 
         {pensando && (
-          <p className="mt-4 flex items-center gap-2.5 text-sm text-suave">
-            <RostoDeca className="size-7 motion-safe:animate-pulse" />
-            <span>Pensando…</span>
-          </p>
+          <div className="mt-4 flex items-center gap-2.5 text-sm text-suave">
+            <RostoDeca className="size-7 shrink-0 motion-safe:animate-pulse" />
+            <span className="min-w-0 flex-1">{aviso ?? "Pensando…"}</span>
+            <button
+              type="button"
+              onClick={() => parar.current?.abort()}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 font-semibold text-texto hover:bg-superficie-2"
+            >
+              <CircleStop className="size-4" aria-hidden /> Parar
+            </button>
+          </div>
         )}
         {erro && !pensando && (
           <div role="alert" className="mt-4 rounded-xl border border-conferir/30 bg-conferir-fundo p-3 text-sm">
@@ -282,7 +301,7 @@ export function PainelDeca({ aberto, aoFechar, projetoId, tela }: Props) {
             <SendHorizontal className="size-4" aria-hidden />
           </button>
         </div>
-        <p className="mt-2 px-1 text-[11px] text-suave">Usa a chave grátis do Gemini. Conversa e memória ficam neste computador.</p>
+        <p className="mt-2 px-1 text-[11px] text-suave">Usa a chave grátis do Groq ou do Gemini. Conversa e memória ficam neste computador.</p>
       </form>
     </aside>
   );

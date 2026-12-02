@@ -23,6 +23,7 @@ import { AJUSTE_MEMORIAS, dataCurta, type Memoria } from "../../lib/memoria";
 import type { MedidaTipica } from "../../lib/regras/estimativa";
 import { lerConfigSuprema } from "../../lib/regras/configSuprema";
 import { AJUSTE_CHAVE, AJUSTE_MODELO, lerModelo } from "../analise/obterAnalisador";
+import { AJUSTE_CHAVE_GROQ, MODELO_GROQ, testarChaveGroq } from "../deca/conversador";
 import { CotaGemini } from "./CotaGemini";
 import { EditorMedidas } from "./EditorMedidas";
 import { EditorRegras } from "./EditorRegras";
@@ -158,6 +159,78 @@ function SecaoGemini({ chaveInicial, modeloInicial }: { chaveInicial: string; mo
       <CotaGemini editavel />
       <p className="rounded-xl bg-superficie-2 px-4 py-3 text-sm text-suave">
         No plano grátis, o Google pode usar o conteúdo enviado para melhorar os produtos dele. A chave fica só neste navegador e não vai no backup.
+      </p>
+    </div>
+  );
+}
+
+/** Chave grátis do Groq, opcional: só o Deca usa (limite separado do Gemini da análise). */
+function SecaoGroq({ chaveInicial }: { chaveInicial: string }) {
+  const [chave, setChave] = useState(chaveInicial);
+  const [visivel, setVisivel] = useState(false);
+  const [testando, setTestando] = useState(false);
+  const [aviso, setAviso] = useState<Aviso>(null);
+
+  async function testar() {
+    setTestando(true);
+    const r = await testarChaveGroq(chave.trim()).finally(() => setTestando(false));
+    if (!r.ok) {
+      setAviso({ tipo: "erro", texto: r.texto });
+      return;
+    }
+    await gravarAjuste(AJUSTE_CHAVE_GROQ, chave.trim());
+    setAviso({ tipo: "ok", texto: "Conectado. O Deca passa a responder pelo Groq (o Gemini fica de reserva)." });
+  }
+
+  async function remover() {
+    setChave("");
+    await gravarAjuste(AJUSTE_CHAVE_GROQ, "");
+    setAviso({ tipo: "ok", texto: "Chave do Groq removida. O Deca volta a usar o Gemini." });
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="relative">
+        <CampoTexto
+          rotulo="Chave do Groq (opcional)"
+          type={visivel ? "text" : "password"}
+          value={chave}
+          onChange={(e) => setChave(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          className="[&_input]:pr-12"
+        />
+        <button
+          type="button"
+          onClick={() => setVisivel((v) => !v)}
+          aria-label={visivel ? "Esconder chave do Groq" : "Mostrar chave do Groq"}
+          className="absolute right-1 bottom-0 grid size-11 place-items-center rounded-full text-suave hover:text-texto"
+        >
+          {visivel ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Botao Icone={PlugZap} onClick={testar} carregando={testando} disabled={!chave.trim()}>
+          Conectar Groq
+        </Botao>
+        {chaveInicial.trim() || chave.trim() ? (
+          <Botao variante="fantasma" Icone={Trash2} onClick={remover}>
+            Remover
+          </Botao>
+        ) : null}
+        <a
+          href="https://console.groq.com/keys"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-destaque underline decoration-1 underline-offset-4 hover:decoration-2"
+        >
+          Criar chave grátis <ExternalLink className="size-3.5" aria-hidden />
+        </a>
+      </div>
+      <Mensagem aviso={aviso} />
+      <p className="rounded-xl bg-superficie-2 px-4 py-3 text-sm text-suave">
+        Sem cartão. Com ela, o Deca responde pelo Groq ({MODELO_GROQ}), que tem limite próprio e não gasta a cota do Gemini da análise. Se o
+        limite do Groq acabar, o Gemini responde no lugar. A chave fica só neste navegador e não vai no backup.
       </p>
     </div>
   );
@@ -361,6 +434,7 @@ function SecaoMemoria() {
 export function Ajustes() {
   const dados = useConsulta(async () => ({
     chave: await lerAjuste(AJUSTE_CHAVE, ""),
+    chaveGroq: await lerAjuste(AJUSTE_CHAVE_GROQ, ""),
     modelo: await lerModelo(),
     suprema: await lerConfigSuprema(),
     medidas: await lerAjuste<MedidaTipica[]>("regras.medidas", MEDIDAS_TIPICAS),
@@ -384,6 +458,9 @@ export function Ajustes() {
           <Fragment key={versao}>
             <Secao titulo="Gemini" texto="IA grátis do Google que lê os projetos.">
               <SecaoGemini chaveInicial={valores.chave} modeloInicial={valores.modelo} />
+            </Secao>
+            <Secao titulo="Deca mais rápido" texto="Opcional. IA grátis do Groq só para a conversa do Deca.">
+              <SecaoGroq chaveInicial={valores.chaveGroq} />
             </Secao>
             <Secao titulo="Linha Suprema" texto="Curvas do catálogo técnico da Suprema (largura × altura por pressão de vento). Fonte não oficial só mostra “avaliar”.">
               <EditorRegras inicial={valores.suprema} />

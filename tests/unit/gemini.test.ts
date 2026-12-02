@@ -280,4 +280,27 @@ describe("criarPedidorGemini (usado pelo Deca)", () => {
     expect(uso.erroDeCota).toHaveBeenCalledWith("gemini-3.8-flash", cotaDia.message);
     expect(uso.consulta.mock.calls).toEqual([["gemini-3.6-flash"]]); // a reserva respondeu
   });
+
+  it("conversa rápida: pede pouco raciocínio (thinkingLevel LOW) aos Gemini 3+, e não aos 2.5 (não aceitam)", async () => {
+    generateContent.mockResolvedValue({ text: "{}" });
+    await criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash" })({ contents: "oi", schema: z.object({}), rapido: true });
+    expect(generateContent.mock.calls[0]![0].config.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+    await criarPedidorGemini({ chave: "k", modelo: "gemini-2.5-flash" })({ contents: "oi", schema: z.object({}), rapido: true });
+    expect(generateContent.mock.calls[1]![0].config.thinkingConfig).toBeUndefined();
+    await criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash" })({ contents: "oi", schema: z.object({}) }); // análise: padrão do Google
+    expect(generateContent.mock.calls[2]![0].config.thinkingConfig).toBeUndefined();
+  });
+
+  it("Google que não responde: para no limite de tempo com erro claro (não fica 'Pensando…' para sempre)", async () => {
+    generateContent.mockImplementation(({ config }: { config: { abortSignal: AbortSignal } }) => new Promise((_ok, falhar) => config.abortSignal.addEventListener("abort", () => falhar(new DOMException("aborted", "AbortError")))));
+    const pedir = criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash" });
+    await expect(pedir({ contents: "oi", schema: z.object({}), limiteMs: 30 })).rejects.toMatchObject({ name: "ErroDemorou" });
+  });
+
+  it("Google lotado: avisa quantos segundos vai esperar antes de tentar de novo", async () => {
+    generateContent.mockRejectedValueOnce(Object.assign(new Error("high demand"), { status: 503 })).mockResolvedValue({ text: "{}" });
+    const aoEsperar = vi.fn();
+    await criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash", esperasLotadoMs: [5] })({ contents: "oi", schema: z.object({}), aoEsperar });
+    expect(aoEsperar).toHaveBeenCalledWith("gemini-3.8-flash", 5);
+  });
 });
