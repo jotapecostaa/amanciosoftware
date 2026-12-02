@@ -65,6 +65,31 @@ describe("Deca pelo Groq", () => {
     expect(gemini.responder).not.toHaveBeenCalled();
   });
 
+  it("Groq recusa a própria resposta fora do formato (400 json_validate_failed): aproveita o texto que ele gerou", async () => {
+    const falhou = { error: { message: "Failed to validate JSON", code: "json_validate_failed", failed_generation: JSON.stringify(respostaDeca) } };
+    const fetchFalso = vi.fn(async () => resposta(falhou, 400));
+    expect(await criarConversadorGroq("x", fetchFalso).responder([{ autor: "pessoa", texto: "oi" }], "s")).toEqual(respostaDeca);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("json_validate_failed sem texto aproveitável: tenta de novo uma vez no modo JSON simples", async () => {
+    const fetchFalso = vi
+      .fn()
+      .mockResolvedValueOnce(resposta({ error: { code: "json_validate_failed", message: "x", failed_generation: "texto solto" } }, 400))
+      .mockResolvedValueOnce(resposta({ choices: [{ message: { content: JSON.stringify(respostaDeca) } }] }));
+    expect(await criarConversadorGroq("x", fetchFalso).responder([{ autor: "pessoa", texto: "oi" }], "s")).toEqual(respostaDeca);
+    const segundo = JSON.parse(String((fetchFalso.mock.calls[1] as [string, RequestInit])[1].body));
+    expect(segundo.response_format).toEqual({ type: "json_object" });
+    expect(segundo.messages[0].content).toMatch(/"resposta"/); // o formato vai escrito na instrução
+  });
+
+  it("outro erro 400: mostra o motivo do Groq e o Gemini responde no lugar", async () => {
+    const groq = criarConversadorGroq("x", async () => resposta({ error: { message: "context too long" } }, 400));
+    await expect(groq.responder([{ autor: "pessoa", texto: "oi" }], "s")).rejects.toThrow(/context too long/);
+    const gemini: Conversador = { responder: vi.fn(async () => respostaDeca) };
+    expect(await comReserva(groq, gemini).responder([{ autor: "pessoa", texto: "oi" }], "s")).toEqual(respostaDeca);
+  });
+
   it("testar a chave usa a lista de modelos (não gasta o limite de mensagens)", async () => {
     const fetchFalso = vi.fn(async () => resposta({ data: [{ id: MODELO_GROQ }] }));
     expect(await testarChaveGroq("gsk_ok", fetchFalso)).toEqual({ ok: true });

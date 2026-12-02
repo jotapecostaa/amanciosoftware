@@ -3,6 +3,8 @@
  *  - Groq (grátis, opcional, chave própria em Ajustes): rápido e com limite separado do
  *    Gemini, então a análise dos projetos não come a cota do Deca. Se o Groq estiver
  *    sem limite ou fora do ar, o Gemini responde no lugar (chave errada não: precisa corrigir).
+ *    O Groq às vezes recusa a própria resposta fora do formato (400 "json_validate_failed"):
+ *    aproveita o texto que ele gerou ou tenta de novo uma vez no modo JSON simples.
  *  - Gemini (mesma chave e modelo da análise), em modo rápido: pouco raciocínio antes de
  *    responder e limite de tempo por tentativa.
  *  - Modo demonstração (`?simulado=1`): regras simples que imitam a resposta (sem rede).
@@ -79,23 +81,41 @@ export function criarConversadorGemini(config: { chave: string; modelo: string }
 
 // ---------- Groq ----------
 
+/** Corpo de erro do Groq: { error: { message, code, failed_generation } }. */
+interface CorpoErroGroq {
+  message?: string;
+  code?: string;
+  /** O que o modelo gerou quando a resposta não passou no formato pedido. */
+  failed_generation?: string;
+}
+
 /** Erro do Groq com frase para a pessoa. `codigo` 0 = nem chegou ao Groq. */
 export class ErroGroq extends Error {
   constructor(
     readonly codigo: number,
     mensagem: string,
+    readonly corpo: CorpoErroGroq = {},
   ) {
     super(mensagem);
     this.name = "ErroGroq";
   }
 }
 
-function erroGroq(codigo: number): ErroGroq {
-  if (codigo === 401 || codigo === 403) return new ErroGroq(codigo, "O Groq recusou a chave. Copie a chave de novo em console.groq.com/keys e cole em Ajustes.");
-  if (codigo === 429) return new ErroGroq(codigo, "Acabou o limite grátis do Groq por agora (por minuto ou do dia).");
-  if (codigo >= 500) return new ErroGroq(codigo, "O Groq está fora do ar ou lotado agora.");
-  return new ErroGroq(codigo, `O Groq respondeu com erro ${codigo}. Tente de novo.`);
+function erroGroq(codigo: number, corpo: CorpoErroGroq): ErroGroq {
+  if (codigo === 401 || codigo === 403) return new ErroGroq(codigo, "O Groq recusou a chave. Copie a chave de novo em console.groq.com/keys e cole em Ajustes.", corpo);
+  if (codigo === 429) return new ErroGroq(codigo, "Acabou o limite grátis do Groq por agora (por minuto ou do dia).", corpo);
+  if (codigo >= 500) return new ErroGroq(codigo, "O Groq está fora do ar ou lotado agora.", corpo);
+  const motivo = corpo.message ? ` (Groq: ${corpo.message.slice(0, 200)})` : "";
+  return new ErroGroq(codigo, `O Groq respondeu com erro ${codigo}${motivo}. Tente de novo.`, corpo);
 }
+
+const lerJson = (texto: string | undefined): unknown => {
+  try {
+    return JSON.parse(texto ?? "");
+  } catch {
+    return null;
+  }
+};
 
 /** Chama o Groq; falha de rede ou tempo esgotado vira ErroGroq 0. */
 async function chamarGroq(fetchFn: typeof fetch, caminho: string, chave: string, init: RequestInit, sinal?: AbortSignal): Promise<Response> {
@@ -111,35 +131,54 @@ async function chamarGroq(fetchFn: typeof fetch, caminho: string, chave: string,
     if (sinal?.aborted) throw e;
     throw new ErroGroq(0, relogio.aborted ? "O Groq não respondeu a tempo. Tente de novo." : "Não deu para falar com o Groq. Verifique a internet.");
   }
-  if (!r.ok) throw erroGroq(r.status);
+  if (!r.ok) {
+    const corpo = ((await r.json().catch(() => null)) as { error?: CorpoErroGroq } | null)?.error ?? {};
+    throw erroGroq(r.status, corpo);
+  }
   return r;
 }
+
+/** Formato da resposta escrito na instrução (o modo JSON simples não recebe o esquema). */
+const FORMATO_ESCRITO = `
+
+RESPONDA SÓ COM UM JSON neste formato (JSON Schema):
+${JSON.stringify(paraJsonSchema(respostaDecaSchema))}
+Exemplo: {"resposta":"...","acoes":[]}`;
 
 export function criarConversadorGroq(chave: string, fetchFn: typeof fetch = (...a) => fetch(...a)): Conversador {
   return {
     async responder(historico, sistema, { sinal } = {}) {
       const mensagens = agrupar(historico).map((g) => ({ role: g.autor === "pessoa" ? "user" : "assistant", content: g.textos.join("\n\n") }));
-      const r = await chamarGroq(
-        fetchFn,
-        "/chat/completions",
-        chave,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            model: MODELO_GROQ,
-            messages: [{ role: "system", content: sistema }, ...mensagens],
-            // strict: false aceita os campos opcionais do formato do Deca.
-            response_format: { type: "json_schema", json_schema: { name: "resposta_deca", schema: paraJsonSchema(respostaDecaSchema), strict: false } },
-            reasoning_effort: "low",
-          }),
-        },
-        sinal,
-      );
-      const corpo = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+      const pedir = async (simples: boolean) => {
+        const r = await chamarGroq(
+          fetchFn,
+          "/chat/completions",
+          chave,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              model: MODELO_GROQ,
+              messages: [{ role: "system", content: simples ? sistema + FORMATO_ESCRITO : sistema }, ...mensagens],
+              // strict: false aceita os campos opcionais do formato do Deca.
+              response_format: simples
+                ? { type: "json_object" }
+                : { type: "json_schema", json_schema: { name: "resposta_deca", schema: paraJsonSchema(respostaDecaSchema), strict: false } },
+              reasoning_effort: "low",
+            }),
+          },
+          sinal,
+        );
+        const corpo = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+        return lerJson(corpo.choices?.[0]?.message?.content); // null = fora do formato: a conversa avisa
+      };
       try {
-        return JSON.parse(corpo.choices?.[0]?.message?.content ?? "");
-      } catch {
-        return null; // fora do formato: a conversa diz isso à pessoa
+        return await pedir(false);
+      } catch (e) {
+        if (!(e instanceof ErroGroq && e.corpo.code === "json_validate_failed")) throw e;
+        // A validação do Groq é mais rígida que a nossa: o que ele gerou costuma servir.
+        const gerado = lerJson(e.corpo.failed_generation);
+        if (gerado && typeof gerado === "object") return gerado;
+        return pedir(true);
       }
     },
   };
@@ -163,7 +202,8 @@ export function comReserva(principal: Conversador, reserva: Conversador | null):
       try {
         return await principal.responder(historico, sistema, opcoes);
       } catch (e) {
-        const passageiro = e instanceof ErroGroq && (e.codigo === 0 || e.codigo === 429 || e.codigo >= 500);
+        // Chave recusada não cai no Gemini (a pessoa precisa corrigir); o resto, sim.
+        const passageiro = e instanceof ErroGroq && e.codigo !== 401 && e.codigo !== 403;
         if (!passageiro || opcoes.sinal?.aborted) throw e;
         opcoes.aoAviso?.(`${e.message} Respondendo pelo Gemini.`);
         return reserva.responder(historico, sistema, opcoes);
