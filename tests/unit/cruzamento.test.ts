@@ -57,19 +57,19 @@ describe("mesclarRepetidos", () => {
     esquadria({
       codigo: campoOk("J01", pagina),
       ambiente: campoOk(ambiente, pagina),
-      quantidade: { valor: n, status: "estimado", base: "contagem na planta", confianca: "media" },
+      quantidade: { valor: n, status: "confirmado", origem: { arquivoId: "a1", pagina, trecho: `contagem na planta: ${n}` } },
       medida: medida(1200, 1000, pagina),
     });
 
-  it("sem quadro com quantidade: soma a contagem de plantas de páginas diferentes", () => {
+  it("sem quadro: soma a contagem de plantas de páginas diferentes e continua confirmada", () => {
     const [r] = mesclarRepetidos([contada(2, 1, "Quarto 01, Quarto 02"), contada(1, 12, "Suíte")]);
-    expect(r!.quantidade).toMatchObject({ valor: 3, status: "estimado", base: "Soma da contagem nas plantas (págs. 1 e 12)" });
+    expect(r!.quantidade).toMatchObject({ valor: 3, status: "confirmado", origem: { pagina: 1, trecho: "contagem nas plantas: 2 + 1 (págs. 1 e 12)" } });
   });
 
-  it("quantidade do quadro (confirmada) vale sozinha: nunca soma", () => {
-    const doQuadro = esquadria({ quantidade: campoOk(4, 3), medida: medida(1200, 1000, 3) });
-    const [r] = mesclarRepetidos([doQuadro, contada(2, 1, "Sala")]);
-    expect(r!.quantidade.valor).toBe(4);
+  it("com quadro: a quantidade do quadro manda, mesmo se o item que ficou é o da planta", () => {
+    const doQuadro = esquadria({ quantidade: campoOk(4, 3), medida: medida(1200, 1000, 3), vidro: { valor: null, status: "conferir", base: "?" } });
+    const [r] = mesclarRepetidos([contada(2, 1, "Sala"), doQuadro]);
+    expect(r!.quantidade).toEqual(doQuadro.quantidade);
   });
 
   it("mesma página ou mesmos ambientes (a IA viu a mesma planta duas vezes): não soma", () => {

@@ -8,7 +8,7 @@
  * O que não se prova vira "conferir", com o motivo em `base`.
  */
 import type { EsquadriaIa } from "./esquemas";
-import { CAMPOS_COM_SELO, type Campo, type Caixa, type Esquadria, type Origem } from "./tipos";
+import { CAMPOS_COM_SELO, TRECHO_CONTAGEM, type Campo, type Caixa, type Esquadria, type Origem } from "./tipos";
 
 /** O item tem algum dado estimado ou para conferir? */
 export const precisaConferir = (e: Esquadria) => CAMPOS_COM_SELO.some((c) => e[c].status !== "confirmado");
@@ -49,16 +49,16 @@ function converterCampo<T>(c: Omit<CampoIa, "valor" | "faixa"> & { valor: T | nu
 }
 
 /**
- * Quantidade "confirmada" precisa ter o número escrito no trecho lido (tirando o próprio
- * código: "P1" não prova 1 unidade). Teste real: a IA marcava como confirmada a contagem
- * de rótulos na planta, e a revisão não pedia para conferir.
+ * Contagem dos rótulos na planta é dado do projeto (confirmada), mas o trecho precisa
+ * dizer que foi contagem: "P1" sozinho não mostra de onde veio o número, e o cruzamento
+ * soma as contagens de plantas diferentes. Quantidade escrita (quadro) fica como está.
  */
-function quantidadeProvada(q: Campo<number>, codigo: string | null): Campo<number> {
+function marcarContagem(q: Campo<number>, codigo: string | null): Campo<number> {
   if (q.status !== "confirmado" || q.manual || q.valor === null || !q.origem?.trecho) return q;
   const trecho = q.origem.trecho.toLowerCase();
   const semCodigo = codigo?.trim() ? trecho.split(codigo.trim().toLowerCase()).join(" ") : trecho;
   if (new RegExp(`(^|\\D)0*${q.valor}(\\D|$)`).test(semCodigo)) return q;
-  return { ...q, status: "estimado", base: "contagem na planta (o projeto não escreve a quantidade)", confianca: "media" };
+  return { ...q, origem: { ...q.origem, trecho: `${TRECHO_CONTAGEM}: ${q.valor}` } };
 }
 
 /**
@@ -74,7 +74,7 @@ export function normalizarEsquadria(e: EsquadriaIa, projetoId: string): Esquadri
     tipo: converterCampo(e.tipo),
     modelo: converterCampo(e.modelo),
     material: converterCampo(e.material),
-    quantidade: quantidadeProvada(converterCampo(e.quantidade), e.codigo.valor),
+    quantidade: marcarContagem(converterCampo(e.quantidade), e.codigo.valor),
     medida: converterCampo(e.medida),
     vidro: converterCampo(e.vidro),
     acabamento: converterCampo(e.acabamento),

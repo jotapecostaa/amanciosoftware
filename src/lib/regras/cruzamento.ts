@@ -2,7 +2,7 @@
  * Cruzamento entre ocorrências do mesmo código (ex.: J01 na planta e no quadro).
  * Medidas que não batem não são resolvidas por palpite: as duas viram "conferir".
  */
-import { CAMPOS_COM_SELO, type Esquadria } from "../dominio/tipos";
+import { CAMPOS_COM_SELO, TRECHO_CONTAGEM, type Esquadria } from "../dominio/tipos";
 import { normalizar } from "./texto";
 
 const pagina = (e: Esquadria) => e.medida.origem?.pagina ?? e.codigo.origem?.pagina;
@@ -20,29 +20,35 @@ function juntarAmbientes(grupo: Esquadria[], vencedor: Esquadria): Esquadria["am
   return valor && valor !== vencedor.ambiente.valor ? { ...vencedor.ambiente, valor } : vencedor.ambiente;
 }
 
+/** Quantidade contada nos rótulos da planta (ver marcarContagem em consistencia.ts). */
+const ehContagem = (e: Esquadria) =>
+  e.quantidade.status === "confirmado" && e.quantidade.valor !== null && normalizar(e.quantidade.origem?.trecho ?? "").startsWith(normalizar(TRECHO_CONTAGEM));
+
 /**
- * Sem quantidade do quadro, cada parte do projeto conta só as plantas que leu: soma as
- * contagens de páginas e ambientes diferentes (ex.: térreo e superior). Mesma página ou
- * mesmos ambientes = a mesma planta vista duas vezes, não soma.
+ * Quantidade do grupo. Do quadro: ela manda. Só contagens na planta: cada parte do projeto
+ * contou só as plantas que leu, então soma as de páginas e ambientes diferentes (ex.: térreo
+ * e superior). Mesma página ou mesmos ambientes = a mesma planta vista duas vezes, não soma.
  */
-function somarContagens(grupo: Esquadria[], vencedor: Esquadria): Esquadria["quantidade"] {
-  if (grupo.some((e) => e.quantidade.status === "confirmado" || e.quantidade.valor === null)) return vencedor.quantidade;
-  const paginas = grupo.map(pagina);
+function quantidadeDoGrupo(grupo: Esquadria[], vencedor: Esquadria): Esquadria["quantidade"] {
+  const doQuadro = grupo.find((e) => e.quantidade.status === "confirmado" && e.quantidade.valor !== null && !ehContagem(e));
+  if (doQuadro) return doQuadro.quantidade;
+  if (!grupo.every(ehContagem)) return vencedor.quantidade;
+  const porPagina = [...grupo].sort((a, b) => (pagina(a) ?? 0) - (pagina(b) ?? 0));
+  const paginas = porPagina.map(pagina);
   const ambientes = grupo.map((e) => partesAmbiente(e).map(normalizar).sort().join("|"));
   if (paginas.some((p) => p === undefined) || new Set(paginas).size < grupo.length || new Set(ambientes).size < grupo.length) return vencedor.quantidade;
-  const lista = [...paginas].sort((a, b) => a! - b!).join(" e ");
+  const parcelas = porPagina.map((e) => e.quantidade.valor!);
   return {
-    valor: grupo.reduce((soma, e) => soma + e.quantidade.valor!, 0),
-    status: "estimado",
-    base: `Soma da contagem nas plantas (págs. ${lista})`,
-    confianca: "media",
+    valor: parcelas.reduce((soma, n) => soma + n, 0),
+    status: "confirmado",
+    origem: { ...porPagina[0]!.quantidade.origem!, trecho: `contagem nas plantas: ${parcelas.join(" + ")} (págs. ${paginas.join(" e ")})` },
   };
 }
 
 /**
  * Junta itens repetidos: mesmo código e mesma medida (ex.: a IA achou J01 em
  * dois blocos de páginas). Fica o item com mais dados confirmados, com os ambientes
- * de todos e, sem quadro, a soma das contagens. Sem código ou sem medida: nunca junta.
+ * de todos e a quantidade do quadro (sem quadro, a soma das contagens). Sem código ou sem medida: nunca junta.
  */
 export function mesclarRepetidos(itens: Esquadria[]): Esquadria[] {
   const grupos = new Map<string, Esquadria[]>();
@@ -60,7 +66,7 @@ export function mesclarRepetidos(itens: Esquadria[]): Esquadria[] {
     const vencedor = grupo.reduce((melhor, e) => (confirmados(e) > confirmados(melhor) ? e : melhor));
     vencedores.set(
       vencedor.id,
-      grupo.length === 1 ? vencedor : { ...vencedor, ambiente: juntarAmbientes(grupo, vencedor), quantidade: somarContagens(grupo, vencedor) },
+      grupo.length === 1 ? vencedor : { ...vencedor, ambiente: juntarAmbientes(grupo, vencedor), quantidade: quantidadeDoGrupo(grupo, vencedor) },
     );
   }
   return itens.flatMap((e) => (chaveDe(e) === null ? [e] : vencedores.has(e.id) ? [vencedores.get(e.id)!] : []));

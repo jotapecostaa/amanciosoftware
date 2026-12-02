@@ -79,7 +79,7 @@ REGRAS — siga todas:
 ${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
 5. Quantidade: do quadro de esquadrias; sem quadro (ou quadro sem coluna de quantidade), conte os rótulos na planta
-   (estimado, base "contagem na planta"). Conte TODOS os rótulos do código nas plantas destas páginas, um por unidade,
+   — a planta é o projeto: status "confirmado", trecho "contagem na planta: N", origem na página da planta. Conte TODOS os rótulos do código nas plantas destas páginas, um por unidade,
    inclusive os pequenos perto de portas de banheiro, circulação e área de serviço. Com quadro, confira com a contagem na planta; se não bater, fique com o quadro
    e escreva a contagem da planta em observacoesWVetro.
 5b. AMBIENTE vem da PLANTA BAIXA, não do quadro: ache cada rótulo do código (o círculo ou etiqueta J1, P2...) e veja

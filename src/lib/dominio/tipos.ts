@@ -125,6 +125,9 @@ export interface Esquadria {
   editadoPorPessoa: boolean;
 }
 
+/** Início do trecho de uma quantidade contada nos rótulos da planta (sem quadro). */
+export const TRECHO_CONTAGEM = "contagem na planta";
+
 /** Nomes dos campos com selo de uma esquadria (para percorrer todos). */
 export const CAMPOS_COM_SELO = [
   "codigo",

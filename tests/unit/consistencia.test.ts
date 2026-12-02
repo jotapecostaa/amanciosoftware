@@ -68,18 +68,17 @@ describe("normalizarEsquadria", () => {
     expect(e.codigo.status).toBe("confirmado");
   });
 
-  it("quantidade 'confirmada' cujo trecho não tem o número (a IA só contou rótulos): vira estimada (teste real)", () => {
-    const contada = normalizarEsquadria({ ...ia, codigo: { valor: "P1", status: "confirmado", origem }, quantidade: { valor: 2, status: "confirmado", origem: { ...origem, trecho: "P1" } } }, "p1");
-    expect(contada.quantidade).toMatchObject({ valor: 2, status: "estimado", base: expect.stringMatching(/contagem na planta/), confianca: "media" });
+  const comQuantidade = (q: number, trecho: string) =>
+    normalizarEsquadria({ ...ia, codigo: { valor: "P1", status: "confirmado", origem }, quantidade: { valor: q, status: "confirmado", origem: { ...origem, trecho } } }, "p1").quantidade;
+
+  it("contagem dos rótulos na planta é confirmada (a planta é o projeto) e o trecho diz que foi contagem", () => {
+    expect(comQuantidade(5, "P1")).toMatchObject({ valor: 5, status: "confirmado", origem: { pagina: 3, trecho: "contagem na planta: 5" } });
+    expect(comQuantidade(1, "P1").origem?.trecho).toBe("contagem na planta: 1");
   });
 
-  it("quantidade escrita no quadro continua confirmada ('09 UNIDADES', 'Q. 4')", () => {
-    const comCodigo = (q: number, trecho: string) =>
-      normalizarEsquadria({ ...ia, codigo: { valor: "P1", status: "confirmado", origem }, quantidade: { valor: q, status: "confirmado", origem: { ...origem, trecho } } }, "p1").quantidade.status;
-    expect(comCodigo(9, "09 UNIDADES")).toBe("confirmado");
-    expect(comCodigo(4, "4")).toBe("confirmado");
-    expect(comCodigo(1, "P1 ... 1")).toBe("confirmado");
-    expect(comCodigo(1, "P1")).toBe("estimado");
+  it("quantidade escrita no quadro fica como está ('09 UNIDADES', 'Q. 4')", () => {
+    expect(comQuantidade(9, "09 UNIDADES")).toMatchObject({ status: "confirmado", origem: { trecho: "09 UNIDADES" } });
+    expect(comQuantidade(4, "4").origem?.trecho).toBe("4");
   });
 });
 

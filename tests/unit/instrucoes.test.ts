@@ -48,6 +48,9 @@ describe("instrucaoExtracao", () => {
     expect(texto).toMatch(/peitoril/i);
     expect(texto).toMatch(/área de serviço externa, varanda/i);
     expect(texto).toMatch(/TODOS os rótulos/);
+    // contagem na planta é dado do projeto (pedido da Amancio): confirmada, com trecho que diz que foi contagem
+    expect(texto).toContain('"confirmado", trecho "contagem na planta: N"');
+    expect(texto).not.toContain('(estimado, base "contagem na planta")');
     expect(texto).toMatch(/parede entre dois ambientes, pequeno demais[\s\S]{0,80}"estimado"/);
   });
 });
