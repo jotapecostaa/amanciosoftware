@@ -31,7 +31,8 @@ export function AreaSoltar({ aoReceber, compacta = false }: AreaSoltarProps) {
         e.preventDefault();
         setArrastando(true);
       }}
-      onDragLeave={() => setArrastando(false)}
+      // Passar por cima do texto ou do botão dispara "saiu" na área: só conta se saiu dela de fato.
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setArrastando(false)}
       onDrop={soltar}
       className={`group relative flex flex-col items-center justify-center gap-3 rounded-cartao border-2 border-dashed text-center transition-[border-color,background-color] duration-200 ease-suave ${
         arrastando ? "border-acao bg-confirmado-fundo" : "border-linha bg-superficie/80 hover:border-destaque"

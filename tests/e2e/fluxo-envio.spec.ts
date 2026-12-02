@@ -71,3 +71,17 @@ test("nº do orçamento é opcional no começo e dá para pôr depois, na revis�
   await expect(page.getByText("Orçamento 2026-777")).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar dados" })).toBeVisible();
 });
+
+test("parar a análise no meio: fica pausada, e Continuar termina a leitura", async ({ page }) => {
+  await page.goto("/novo?simulado=1");
+  await page.getByLabel("Cliente").fill("Parar no meio");
+  await page.locator("input[type=file]").setInputFiles("tests/fixtures/projeto-ficticio.pdf");
+  await expect(page.getByRole("img", { name: /página 3/ })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Analisar projeto" }).click();
+  await page.getByRole("button", { name: "Parar análise" }).click();
+  await expect(page.getByRole("heading", { name: "Análise pausada" })).toBeVisible();
+  await expect(page.getByText("Você parou a leitura.")).toBeVisible();
+  await page.getByRole("button", { name: "Continuar análise" }).click();
+  await page.waitForURL(/\/revisao/, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: /^J01/ })).toBeVisible();
+});

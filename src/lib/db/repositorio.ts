@@ -2,6 +2,7 @@
  * Operações do banco local usadas pelas telas. As telas nunca falam com o
  * Dexie direto: passam por estas funções.
  */
+import { AJUSTE_ENVIOS, semOsArquivos } from "../analise/enviosGemini";
 import { AJUSTE_MEMORIAS, chaveConversa, semOProjeto, type Memoria } from "../memoria";
 import type { Esquadria, Projeto } from "../dominio/tipos";
 import type { EscalaPagina } from "../regras/escala";
@@ -36,18 +37,32 @@ export async function atualizarProjeto(id: string, parcial: Partial<Omit<Projeto
   await banco.projetos.update(id, parcial);
 }
 
-/** Apaga o projeto e tudo que pertence a ele (inclusive as notas e a conversa do Deca sobre ele). */
+/** Apaga o projeto e tudo que pertence a ele (inclusive as notas e a conversa do Deca e os PDFs anotados como enviados ao Google). */
 export async function excluirProjeto(id: string): Promise<void> {
   await banco.transaction("rw", [banco.projetos, banco.arquivos, banco.paginas, banco.itens, banco.progresso, banco.ajustes], async () => {
     const memorias = (await banco.ajustes.get(AJUSTE_MEMORIAS))?.valor as Memoria[] | undefined;
     if (memorias) await banco.ajustes.put({ chave: AJUSTE_MEMORIAS, valor: semOProjeto(memorias, id) });
     await banco.ajustes.delete(chaveConversa(id));
     const arquivos = await banco.arquivos.where("projetoId").equals(id).primaryKeys();
+    const envios = (await banco.ajustes.get(AJUSTE_ENVIOS))?.valor as Parameters<typeof semOsArquivos>[0] | undefined;
+    if (envios) await banco.ajustes.put({ chave: AJUSTE_ENVIOS, valor: semOsArquivos(envios, arquivos) });
     await banco.paginas.where("arquivoId").anyOf(arquivos).delete();
     await banco.arquivos.bulkDelete(arquivos);
     await banco.itens.where("projetoId").equals(id).delete();
     await banco.progresso.delete(id);
     await banco.projetos.delete(id);
+  });
+}
+
+/**
+ * Prepara o projeto para ser lido de novo: apaga os itens (e as edições) e o progresso.
+ * Arquivos, páginas e a escala da régua ficam; o que a IA aprendeu e a memória também.
+ */
+export async function recomecarAnalise(id: string): Promise<void> {
+  await banco.transaction("rw", [banco.projetos, banco.itens, banco.progresso], async () => {
+    await banco.itens.where("projetoId").equals(id).delete();
+    await banco.progresso.delete(id);
+    await banco.projetos.update(id, { etapa: "enviado" });
   });
 }
 

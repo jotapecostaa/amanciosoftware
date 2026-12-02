@@ -1,11 +1,11 @@
 /**
  * Tela de Análise: roda a leitura do projeto etapa por etapa e mostra o
- * progresso. Estados: rodando, sem chave, limite diário (continuar depois),
- * erro (tentar de novo) e concluído (abre a revisão sozinha).
+ * progresso. Estados: rodando (com Parar), parada pela pessoa, sem chave, limite
+ * diário (continuar depois), erro (tentar de novo) e concluído (abre a revisão sozinha).
  *
  * Momento visual: uma linha de "scan" varre as páginas enquanto a IA lê.
  */
-import { Clock, Crop, FileSearch, KeyRound, ListChecks, RotateCw, ScanText, TriangleAlert, type LucideIcon } from "lucide-react";
+import { CircleStop, Clock, Crop, FileSearch, KeyRound, ListChecks, RotateCw, ScanText, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { Miniatura } from "../../components/Miniatura";
@@ -18,10 +18,10 @@ import { useConsulta } from "../../lib/db/useConsulta";
 import { plural } from "../../lib/formatos";
 import { explicarErroGemini } from "../../lib/analise/errosGemini";
 import { CotaGemini } from "../ajustes/CotaGemini";
-import { acompanharAnalise } from "./acompanhar";
+import { acompanharAnalise, pararAnalise } from "./acompanhar";
 import { obterAnalisador } from "./obterAnalisador";
 
-type Estado = "rodando" | "sem_chave" | "limite" | "erro";
+type Estado = "rodando" | "parada" | "sem_chave" | "limite" | "erro";
 
 const ETAPAS: { id: EtapaAnalise; rotulo: string; Icone: LucideIcon }[] = [
   { id: "mapa", rotulo: "Mapa das páginas", Icone: FileSearch },
@@ -70,6 +70,10 @@ export function Analise() {
       })
       .catch((e: unknown) => {
         if (!ativo) return;
+        if ((e as Error)?.name === "AbortError") {
+          setEstado("parada");
+          return;
+        }
         console.error(e);
         const { texto, detalhe } = explicarErroGemini(e);
         setMensagemErro(detalhe ? `${texto} (Google: ${detalhe})` : texto);
@@ -103,10 +107,16 @@ export function Analise() {
       <div className="flex flex-col gap-6">
         <div>
           <h1 className="text-3xl font-medium tracking-tight">
-            {estado === "limite" ? "Análise pausada" : estado === "erro" ? "A análise parou" : "Lendo o projeto"}
+            {estado === "limite" || estado === "parada" ? "Análise pausada" : estado === "erro" ? "A análise parou" : "Lendo o projeto"}
           </h1>
           <p className="mt-2 text-suave" aria-live="polite">
-            {estado === "rodando" ? `${progresso.mensagem}…` : estado === "limite" ? "Limite diário do Gemini grátis atingido. O que já foi lido está salvo." : mensagemErro}
+            {estado === "rodando"
+              ? `${progresso.mensagem}…`
+              : estado === "limite"
+                ? "Limite diário do Gemini grátis atingido. O que já foi lido está salvo."
+                : estado === "parada"
+                  ? "Você parou a leitura. O que já foi lido está salvo."
+                  : mensagemErro}
           </p>
         </div>
 
@@ -166,12 +176,19 @@ export function Analise() {
           <span className="text-suave">{totalItens === 1 ? "encontrada" : "encontradas"} até agora</span>
         </p>
 
-        {estado === "limite" && (
+        {estado === "rodando" && (
+          <Botao variante="secundario" Icone={CircleStop} onClick={() => pararAnalise(id)} title="Para de consultar o Gemini (economiza a cota). Dá para continuar depois.">
+            Parar análise
+          </Botao>
+        )}
+        {(estado === "limite" || estado === "parada") && (
           <div className="flex flex-col gap-3">
-            <p className="flex items-start gap-2 text-sm text-suave">
-              <Clock className="mt-0.5 size-4 shrink-0 text-estimado" aria-hidden />
-              A cota grátis renova todo dia. Volte depois e continue de onde parou.
-            </p>
+            {estado === "limite" && (
+              <p className="flex items-start gap-2 text-sm text-suave">
+                <Clock className="mt-0.5 size-4 shrink-0 text-estimado" aria-hidden />
+                A cota grátis renova todo dia. Volte depois e continue de onde parou.
+              </p>
+            )}
             <Botao Icone={RotateCw} onClick={retomar}>
               Continuar análise
             </Botao>

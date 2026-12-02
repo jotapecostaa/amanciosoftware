@@ -169,7 +169,7 @@ async function extrairBloco(
   return [itemAviso(projetoId, bloco, `A ${descreverPaginas(bloco.paginas)} não foi lida: a IA não devolveu dados válidos. Conferir essa parte do projeto à mão.`)];
 }
 
-/** Acha e recorta, numa consulta só, o desenho de cada item que aponta para as páginas do lote. */
+/** Acha e recorta, numa consulta só, o desenho de cada item que aponta para as páginas do lote. Devolve os itens a gravar. */
 async function processarImagensDoLote(
   analisador: Analisador,
   entrada: EntradaAnalise,
@@ -177,7 +177,7 @@ async function processarImagensDoLote(
   projetoId: string,
   recortar: NonNullable<OpcoesExecucao["recortar"]>,
   sinal?: AbortSignal,
-): Promise<void> {
+): Promise<Esquadria[]> {
   const todos = await repo.listarItens(projetoId);
   const lote = chaves.flatMap((chave) => {
     const pagina = entrada.paginas.find((p) => `${p.arquivoId}:${p.numero}` === chave);
@@ -185,7 +185,7 @@ async function processarImagensDoLote(
     const codigos = [...new Set(itens.map((e) => e.codigo.valor).filter((c): c is string => !!c))];
     return pagina && itens.length ? [{ pagina, itens, codigos }] : [];
   });
-  if (lote.length === 0) return;
+  if (lote.length === 0) return [];
 
   const resposta = caixasSchema.safeParse(
     await comNovaTentativa(() => analisador.localizar(lote.map(({ pagina, codigos }) => ({ pagina, codigos })), sinal)),
@@ -205,8 +205,7 @@ async function processarImagensDoLote(
       atualizados.push({ ...e, imagem: { tipo: "projeto", origem: { ...e.imagem.origem!, caixa }, recorte } });
     }
   }
-  sinal?.throwIfAborted();
-  await banco.itens.bulkPut(atualizados);
+  return atualizados;
 }
 
 /**
@@ -281,6 +280,17 @@ export async function executarAnalise(
     const p = progresso!;
     return salvar({ ...p, concluido: p.concluido + feitas.size, pendente: p.pendente.filter((x) => !feitas.has(x)) });
   };
+  /**
+   * Itens de uma parte e "parte feita" gravados juntos (cancelar no meio não deixa itens
+   * gravados com a parte ainda pendente, que seria lida de novo e duplicaria). Cancelada
+   * antes (Parar, projeto excluído): não grava nada.
+   */
+  const gravarParte = (gravarItens: () => Promise<unknown>, chaves: string | string[]) =>
+    banco.transaction("rw", banco.itens, banco.progresso, async () => {
+      vivo();
+      await gravarItens();
+      await concluir(chaves);
+    });
 
   try {
     // 1. Mapa (só na primeira vez; depois é reaproveitado)
@@ -299,9 +309,7 @@ export async function executarAnalise(
         const { concluido, total } = progresso!;
         aoProgresso({ etapa: "extracao", concluido, total, mensagem: `Lendo esquadrias da ${descreverPaginas(bloco.paginas)}` });
         const itens = await extrairBloco(analisador, entrada, bloco, projetoId, sinal);
-        vivo();
-        await repo.salvarItens(projetoId, itens);
-        await concluir(id);
+        await gravarParte(() => repo.salvarItens(projetoId, itens), id);
       });
       const itens = await repo.listarItens(projetoId);
       const paginasComImagem = [
@@ -315,8 +323,8 @@ export async function executarAnalise(
       await emParalelo(emLotes([...progresso!.pendente], PAGINAS_POR_RECORTE), CONSULTAS_SIMULTANEAS, async (chaves) => {
         const { concluido, total } = progresso!;
         aoProgresso({ etapa: "imagens", concluido, total, mensagem: "Recortando os desenhos das esquadrias" });
-        await processarImagensDoLote(analisador, entrada, chaves, projetoId, recortar, sinal);
-        await concluir(chaves);
+        const itens = await processarImagensDoLote(analisador, entrada, chaves, projetoId, recortar, sinal);
+        await gravarParte(() => banco.itens.bulkPut(itens), chaves);
       });
       await salvar({ ...progresso!, etapa: "regras", concluido: 0, total: 1, pendente: [] });
     }

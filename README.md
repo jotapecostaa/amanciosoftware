@@ -51,7 +51,8 @@ e deixa pronta a relação de esquadrias de alumínio para orçamento no W.Vetro
    as estimativas de uma vez), corrigir, adicionar, remover e tirar da relação com
    **Desfazer**, categorias inteiras fora da relação, **zoom** na página (Ctrl + roda,
    duplo clique, "Ver destaque"), recorte à mão e **Copiar para o W.Vetro** (linha pronta
-   para colar). Atalhos: `J` `K` `N` `E` `X` `Esc` `?`.
+   para colar). Atalhos: `J` `K` `N` `E` `X` `Esc` `?`. **Analisar de novo** (com
+   confirmação) apaga os itens e lê o projeto outra vez.
 9. **Modelo no formato do W.Vetro** ("PORTA DE CORRER 04 FOLHAS | BANDEIRA FIXA") e
    **desenho do modelo** no estilo dele (F nos fixos, setas, V no maxim-ar, bandeira,
    peitoril, veneziana, canto), feito do que foi lido e na proporção da medida.
@@ -87,6 +88,8 @@ flowchart LR
 - A leitura usa o **Gemini do Google, plano grátis**. Lê até 3 blocos ao mesmo tempo e
   salva cada um na hora: se o limite diário acabar, a análise continua no dia seguinte de onde parou.
   O recorte dos desenhos junta até 5 páginas por consulta, para gastar menos da cota do dia.
+  Toda página entra na leitura, mesmo a que a IA esquecer no mapa. **Parar análise** guarda
+  o que já foi lido; ao continuar, o PDF já enviado ao Google (vale 48 h) não sobe de novo.
 - Tudo fica **neste computador** (banco do navegador), com **backup** em arquivo.
 - A IA lê e extrai. Quem decide a linha Suprema é a **regra no código**, nunca a IA.
 
@@ -183,6 +186,9 @@ npm run deploy         # confere tudo (lint, tipos, testes, build) e publica dis
 - `public/_headers` já deixa o site fora do Google (`noindex`) e com cache longo nos arquivos.
   Sem `404.html`, o Pages entrega o app em qualquer endereço (recarregar uma tela funciona).
 - **Os dados ficam no navegador de cada computador.** Ao trocar de PC, use **Ajustes → Backup**.
+  Ao salvar o primeiro projeto, o sistema pede ao navegador para não apagar os dados quando o
+  disco enche; Ajustes → Backup mostra o espaço usado e se está protegido.
+- Site atualizado com a aba aberta: a tela recarrega sozinha uma vez para pegar a versão nova.
   O backup leva os PDFs e fotos originais; a imagem de cada página é refeita na importação
   (o arquivo fica bem menor, e importar demora um pouco mais).
 
@@ -246,12 +252,12 @@ Tudo gratuito. Versões fixas no `package.json`.
 
 ## Testes
 
-- **108 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
+- **249 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
   `1.200 x 1.000 mm`...), Suprema, cruzamento, banco e backup, análise com retomada
   após limite diário, resposta inválida da IA, geração e leitura do PDF.
-- **31 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
+- **47 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,
   revisão (edição, desfazer, próximo a conferir, zoom, copiar, atalhos, celular),
-  relação (PDF, planilha, imprimir), ajustes, início. 17 deles também na versão de produção.
+  relação (PDF, planilha, imprimir), ajustes, início. 23 deles também na versão de produção.
 - **Varredura completa:** 5 telas × 320/375/768/1024/1440 px, sem
   rolagem lateral nem erro no console, e checagem de acessibilidade (axe, WCAG AA).
 

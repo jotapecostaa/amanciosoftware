@@ -14,6 +14,20 @@ test("tirar da relação mostra aviso com Desfazer, que devolve o item", async (
   await expect(page.getByText("3 na relação")).toBeVisible();
 });
 
+test("aviso com Desfazer não some enquanto o mouse está em cima", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.clock.install();
+  await page.getByRole("button", { name: /^J01/ }).click();
+  await page.getByRole("button", { name: "Tirar da relação" }).click();
+  const aviso = page.getByRole("status").filter({ hasText: "saiu da relação" });
+  await aviso.hover();
+  await page.clock.runFor(10_000);
+  await expect(aviso).toBeVisible();
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(7_000);
+  await expect(aviso).toBeHidden();
+});
+
 test("remover item tem Desfazer", async ({ page }) => {
   await criarProjetoDemonstracao(page);
   await page.getByRole("button", { name: /^J02/ }).click();
@@ -39,6 +53,8 @@ test("próximo a conferir leva ao item pendente e confirmar item resolve", async
   await expect(page.getByRole("button", { name: /^J02/ })).toHaveAttribute("aria-current", "true");
   await page.getByRole("button", { name: "Confirmar item" }).click();
   await expect(page.getByText("1 para conferir")).toBeVisible();
+  await page.getByRole("status").filter({ hasText: "confirmado" }).getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("2 para conferir")).toBeVisible();
 });
 
 test("zoom do visor e atalhos de teclado", async ({ page }) => {

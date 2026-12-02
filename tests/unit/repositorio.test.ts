@@ -6,6 +6,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { banco } from "../../src/lib/db/banco";
 import * as repo from "../../src/lib/db/repositorio";
+import { guardaEnviosGemini } from "../../src/lib/analise/enviosGemini";
 import { esquadria } from "./fabrica";
 
 beforeEach(async () => {
@@ -48,13 +49,38 @@ describe("repositório", () => {
     await repo.salvarPaginas(arq.id, [{ numero: 1, imagem: new Blob(["a"]), largura: 1, altura: 1 }]);
     await repo.salvarItens(p.id, [esquadria({ projetoId: p.id })]);
     await repo.gravarProgresso({ projetoId: p.id, etapa: "extracao", concluido: 1, total: 2, pendente: ["b2"] });
+    const envio = { name: "files/1", uri: "u", mimeType: "application/pdf" };
+    await guardaEnviosGemini.gravar(arq.id, envio);
+    await guardaEnviosGemini.gravar("de-outro-projeto", envio);
 
     await repo.excluirProjeto(p.id);
+    expect(await guardaEnviosGemini.ler(arq.id)).toBeUndefined();
+    expect(await guardaEnviosGemini.ler("de-outro-projeto")).toEqual(envio);
     expect(await banco.projetos.count()).toBe(0);
     expect(await banco.arquivos.count()).toBe(0);
     expect(await banco.paginas.count()).toBe(0);
     expect(await banco.itens.count()).toBe(0);
     expect(await banco.progresso.count()).toBe(0);
+  });
+
+  it("recomeçar a análise apaga itens e progresso do projeto; arquivos, páginas e escala ficam", async () => {
+    const p = await repo.criarProjeto({ cliente: "Ana", numeroOrcamento: "100" });
+    const outro = await repo.criarProjeto({ cliente: "Bia", numeroOrcamento: "101" });
+    const arq = await repo.salvarArquivo(p.id, { nome: "planta.pdf", mime: "application/pdf", blob: new Blob(["%PDF"]), paginas: 1 });
+    await repo.salvarPaginas(arq.id, [{ numero: 1, imagem: new Blob(["a"]), largura: 100, altura: 200 }]);
+    await repo.salvarEscalaPagina(`${arq.id}:1`, { mmPorPx: 10, cotaMm: 4000, origem: "manual" });
+    await repo.salvarItens(p.id, [esquadria()]);
+    await repo.salvarItens(outro.id, [esquadria()]);
+    await repo.gravarProgresso({ projetoId: p.id, etapa: "concluido", concluido: 1, total: 1, pendente: [] });
+    await repo.atualizarProjeto(p.id, { etapa: "revisao" });
+
+    await repo.recomecarAnalise(p.id);
+
+    expect(await repo.listarItens(p.id)).toHaveLength(0);
+    expect(await repo.listarItens(outro.id)).toHaveLength(1);
+    expect(await repo.lerProgresso(p.id)).toBeUndefined();
+    expect((await repo.lerProjeto(p.id))?.etapa).toBe("enviado");
+    expect((await repo.listarPaginas(p.id))[0]?.escala?.cotaMm).toBe(4000);
   });
 
   it("ajustes: lê o padrão quando não existe e o valor gravado depois", async () => {

@@ -53,4 +53,10 @@ test("sem chave, o Deca manda para Ajustes; no celular abre em tela cheia e fech
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await deca.getByLabel("Mensagem para o Deca").press("Escape");
   await expect(deca).toBeHidden();
+
+  // "Abrir Ajustes" leva para Ajustes e fecha o painel (no celular ele cobria a tela).
+  await page.getByRole("button", { name: "Deca, assistente" }).click();
+  await deca.getByRole("link", { name: "Abrir Ajustes" }).click();
+  await expect(page.getByRole("heading", { name: "Ajustes", level: 1 })).toBeVisible();
+  await expect(deca).toBeHidden();
 });

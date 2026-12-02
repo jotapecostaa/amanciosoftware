@@ -6,13 +6,14 @@
  * Celular: abas "Itens | Página".
  * Barra de conferência mostra quantos itens já estão prontos; "Próximo a conferir"
  * leva direto ao que falta. Tirar da relação e remover têm "Desfazer".
+ * "Analisar de novo" (com confirmação) apaga os itens e lê o projeto outra vez.
  */
-import { FileText, Keyboard, ListChecks, Plus, ScanSearch } from "lucide-react";
+import { FileText, Keyboard, ListChecks, Plus, RotateCw, ScanSearch } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useAviso } from "../../components/ui/Avisos";
 import { Botao } from "../../components/ui/Botao";
-import { Dialogo } from "../../components/ui/Dialogo";
+import { Dialogo, DialogoConfirmar } from "../../components/ui/Dialogo";
 import { Vazio } from "../../components/ui/Vazio";
 import { banco } from "../../lib/db/banco";
 import * as repo from "../../lib/db/repositorio";
@@ -43,6 +44,7 @@ const nomeDoItem = (e: Esquadria) => e.codigo.valor ?? "Item";
 export function Revisao() {
   const { id = "" } = useParams();
   const { search } = useLocation();
+  const navegar = useNavigate();
   const avisar = useAviso();
   // null = projeto não existe; undefined = ainda carregando.
   const projeto = useConsulta(async () => (await repo.lerProjeto(id)) ?? null, [id]);
@@ -58,6 +60,7 @@ export function Revisao() {
   const [foco, setFoco] = useState<{ origem: Origem; trecho?: string } | null>(null);
   const [modoRecorte, setModoRecorte] = useState(false);
   const [ajuda, setAjuda] = useState(false);
+  const [relerAberto, setRelerAberto] = useState(false);
 
   const todos = useMemo(() => ordenarItens(itensBrutos ?? []), [itensBrutos]);
   const visiveis = useMemo(() => filtrarItens(todos, filtro), [todos, filtro]);
@@ -96,6 +99,12 @@ export function Revisao() {
     if (!visiveis.includes(alvo)) setFiltro({ vista: "todos", busca: "" });
     selecionar(alvo, true);
     setAba("itens");
+  }
+
+  /** Salva uma mudança grande (confirmar item, descartar recorte) com Desfazer. */
+  async function salvarComDesfazer(antes: Esquadria, novo: Esquadria, texto: string) {
+    await salvar(novo);
+    avisar({ texto, acao: { rotulo: "Desfazer", executar: () => void salvar(antes) } });
   }
 
   async function alternarRelacao(e: Esquadria) {
@@ -218,6 +227,9 @@ export function Revisao() {
           <Botao variante="secundario" Icone={Plus} onClick={adicionarItem}>
             Adicionar item
           </Botao>
+          <Botao variante="fantasma" Icone={RotateCw} onClick={() => setRelerAberto(true)}>
+            Analisar de novo
+          </Botao>
           <Botao Icone={ListChecks} para={`/projeto/${id}/relacao${search}`} disabled={naRelacao.length === 0}>
             Gerar relação
           </Botao>
@@ -288,6 +300,7 @@ export function Revisao() {
                   item={e}
                   suprema={suprema}
                   aoSalvar={(e) => void salvarEdicao(e)}
+                  aoSalvarComDesfazer={(novo, texto) => void salvarComDesfazer(e, novo, texto)}
                   aoFocarOrigem={(origem, trecho) => {
                     setFoco({ origem, trecho });
                     setAba("pagina");
@@ -305,6 +318,20 @@ export function Revisao() {
           )}
         </div>
       </div>
+
+      <DialogoConfirmar
+        aberto={relerAberto}
+        titulo="Analisar o projeto de novo?"
+        rotuloConfirmar="Apagar itens e ler de novo"
+        aoFechar={() => setRelerAberto(false)}
+        aoConfirmar={async () => {
+          await repo.recomecarAnalise(id);
+          setRelerAberto(false);
+          navegar(`/projeto/${id}/analise${search}`);
+        }}
+      >
+        Os {todos.length} itens e as edições feitas aqui serão apagados, e o Gemini lê o projeto inteiro outra vez (gasta a cota do dia). A escala da régua e o que o sistema aprendeu ficam.
+      </DialogoConfirmar>
 
       <Dialogo aberto={ajuda} titulo="Atalhos do teclado" aoFechar={() => setAjuda(false)}>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5">

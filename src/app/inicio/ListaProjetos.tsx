@@ -39,6 +39,7 @@ function CartaoProjeto({ projeto, aoExcluir }: { projeto: Projeto; aoExcluir: ()
             <Miniatura
               blob={capa.imagem}
               alt={`Primeira página do projeto de ${projeto.cliente}`}
+              loading="lazy"
               className="size-full object-cover object-top transition-transform duration-500 ease-suave group-hover:scale-[1.03]"
             />
           ) : (

@@ -120,3 +120,16 @@ test("corrigir o modelo guarda a correção para as próximas análises (Ajustes
   await page.goto("/ajustes");
   await expect(page.getByText("O certo: JANELA DE CORRER 04 FOLHAS | 02 FIXAS LATERAIS | PERSIANA INTEGRADA")).toBeVisible();
 });
+
+test("analisar de novo: pede confirmação, apaga as edições e lê o projeto outra vez", async ({ page }) => {
+  await criarProjetoDemonstracao(page);
+  await page.getByRole("button", { name: /^J01/ }).click();
+  await page.getByRole("button", { name: "Tirar da relação" }).click();
+  await expect(page.getByText("2 na relação")).toBeVisible();
+  await page.getByRole("button", { name: "Analisar de novo" }).click();
+  await page.getByRole("button", { name: "Apagar itens e ler de novo" }).click();
+  await page.waitForURL(/\/analise/);
+  await page.waitForURL(/\/revisao/, { timeout: 20_000 });
+  await expect(page.getByText("3 na relação")).toBeVisible(); // a J01 voltou: leitura nova
+  await expect(page.getByRole("button", { name: /^J0/ })).toHaveCount(2); // sem itens duplicados
+});

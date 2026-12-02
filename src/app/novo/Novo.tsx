@@ -10,6 +10,7 @@ import { AreaSoltar } from "../../components/AreaSoltar";
 import { Miniatura } from "../../components/Miniatura";
 import { Botao } from "../../components/ui/Botao";
 import { CampoTexto } from "../../components/ui/Campo";
+import { pedirArmazenamentoPermanente } from "../../lib/db/armazenamento";
 import * as repo from "../../lib/db/repositorio";
 import { plural } from "../../lib/formatos";
 import { useArquivos, type ArquivoSelecionado } from "./useArquivos";
@@ -80,6 +81,7 @@ export function Novo() {
     e.preventDefault();
     setTentou(true);
     if (!cliente.trim() || !prontos) return;
+    void pedirArmazenamentoPermanente(); // agora (clique da pessoa): o navegador não apaga os projetos se o disco encher
     setSalvando(true);
     setErroSalvar(undefined);
     let projetoId: string | undefined;

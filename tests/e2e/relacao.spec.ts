@@ -35,3 +35,13 @@ test("avisa quantos itens ainda têm dado estimado ou a conferir", async ({ page
   await page.getByRole("link", { name: "Gerar relação" }).click();
   await expect(page.getByText(/com dado estimado ou a conferir/)).toBeVisible({ timeout: 20_000 });
 });
+
+test("baixar o PDF ou a planilha marca o projeto como concluído no início", async ({ page }) => {
+  test.setTimeout(90_000); // gera o PDF
+  await criarProjetoDemonstracao(page, "Cliente Baixou");
+  await page.getByRole("link", { name: "Gerar relação" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Baixar PDF" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+  await page.getByRole("link", { name: "Início" }).first().click();
+  await expect(page.getByRole("article", { name: "Cliente Baixou" }).getByText("Concluído")).toBeVisible();
+});

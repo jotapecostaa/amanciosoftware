@@ -112,7 +112,7 @@ export function Relacao() {
               <Botao Icone={Download} baixar={{ href: gerado.url, nome: nomeArquivoRelacao(gerado.projeto) }} onClick={concluir}>
                 Baixar PDF
               </Botao>
-              <Botao variante="secundario" Icone={FileSpreadsheet} baixar={{ href: gerado.urlCsv, nome: nomeArquivoCsv(gerado.projeto) }}>
+              <Botao variante="secundario" Icone={FileSpreadsheet} baixar={{ href: gerado.urlCsv, nome: nomeArquivoCsv(gerado.projeto) }} onClick={concluir}>
                 Baixar planilha
               </Botao>
               <Botao

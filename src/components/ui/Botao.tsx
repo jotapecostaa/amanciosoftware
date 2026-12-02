@@ -3,6 +3,8 @@
  * secundario (contorno), fantasma (sem fundo) e perigo (excluir).
  * Alvo mínimo de 44 px. `carregando` mostra o giro e bloqueia clique duplo.
  * Com `para`, vira link de navegação; com `baixar`, link de download (mesmo visual).
+ * Nos links, `onClick` também roda (ex.: marcar concluído ao baixar) e `disabled`
+ * vira um botão desativado (link não tem "desativado").
  */
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -20,7 +22,9 @@ const VARIANTES: Record<Variante, string> = {
 const BASE =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-[background-color,filter,transform,color] duration-200 ease-suave active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 select-none";
 
-interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface BotaoProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
+  /** Roda no clique, também quando o botão é link (`para`) ou download (`baixar`). */
+  onClick?: () => void;
   variante?: Variante;
   Icone?: LucideIcon;
   carregando?: boolean;
@@ -31,7 +35,7 @@ interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
-export function Botao({ variante = "primario", Icone, carregando = false, para, baixar, className = "", children, disabled, type, ...resto }: BotaoProps) {
+export function Botao({ variante = "primario", Icone, carregando = false, para, baixar, className = "", children, disabled, type, onClick, ...resto }: BotaoProps) {
   const classe = `${BASE} ${VARIANTES[variante]} ${className}`;
   const conteudo = (
     <>
@@ -43,22 +47,23 @@ export function Botao({ variante = "primario", Icone, carregando = false, para, 
       {children}
     </>
   );
-  if (baixar) {
+  const desativado = disabled || carregando;
+  if (baixar && !desativado) {
     return (
-      <a href={baixar.href} download={baixar.nome} className={classe}>
+      <a href={baixar.href} download={baixar.nome} className={classe} onClick={onClick}>
         {conteudo}
       </a>
     );
   }
-  if (para) {
+  if (para && !desativado) {
     return (
-      <Link to={para} viewTransition className={classe}>
+      <Link to={para} viewTransition className={classe} onClick={onClick}>
         {conteudo}
       </Link>
     );
   }
   return (
-    <button type={type ?? "button"} className={classe} disabled={disabled || carregando} aria-busy={carregando || undefined} {...resto}>
+    <button type={type ?? "button"} className={classe} disabled={desativado} aria-busy={carregando || undefined} onClick={onClick} {...resto}>
       {conteudo}
     </button>
   );

@@ -69,9 +69,12 @@ describe("backup", () => {
     expect(await (await repo.listarPaginas(p.id))[0]!.imagem.text()).toBe("pixels");
   });
 
-  it("não leva a chave do Gemini no arquivo de backup", async () => {
+  it("não leva a chave do Gemini nem os PDFs anotados como enviados (só valem nesta chave)", async () => {
     await repo.gravarAjuste("gemini.chave", "segredo");
-    expect(await (await exportarBackup()).text()).not.toContain("segredo");
+    await repo.gravarAjuste("gemini.envios", { a1: { name: "files/enviado", uri: "u", mimeType: "application/pdf" } });
+    const texto = await (await exportarBackup()).text();
+    expect(texto).not.toContain("segredo");
+    expect(texto).not.toContain("files/enviado");
   });
 
   it("recusa arquivo que não é backup do Amancio Scan", async () => {

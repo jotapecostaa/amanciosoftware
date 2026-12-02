@@ -83,6 +83,27 @@ describe("criarAnalisadorGemini", () => {
     expect(comQuadro.some((p) => p.fileData)).toBe(true); // o quadro de esquadrias vai junto
   });
 
+  it("PDF já enviado antes (outra rodada, mesmo dia): confere no Google e reaproveita, sem subir de novo", async () => {
+    const gravados = new Map<string, unknown>([["pdf1", { name: "files/9", uri: "u9", mimeType: "application/pdf" }]]);
+    const envios = { ler: async (id: string) => gravados.get(id) as never, gravar: vi.fn(async () => {}) };
+    get.mockResolvedValueOnce({ name: "files/9", uri: "u9", mimeType: "application/pdf", state: "ACTIVE" });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "m", envios });
+    await ia.extrair(entrada, bloco);
+    expect(get).toHaveBeenCalledWith({ name: "files/9" });
+    expect(upload).not.toHaveBeenCalled();
+    const partes = generateContent.mock.calls[0]![0].contents.parts as { fileData?: { fileUri: string } }[];
+    expect(partes.some((p) => p.fileData?.fileUri === "u9")).toBe(true);
+  });
+
+  it("PDF guardado que expirou (ou é de outra chave): sobe de novo e guarda o novo", async () => {
+    const envios = { ler: async () => ({ name: "files/velho", uri: "uv", mimeType: "application/pdf" }), gravar: vi.fn(async () => {}) };
+    get.mockRejectedValueOnce(Object.assign(new Error("not found"), { status: 404 }));
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "m", envios });
+    await ia.extrair(entrada, bloco);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(envios.gravar).toHaveBeenCalledWith("pdf1", { name: "files/1", uri: "https://gemini/files/1", mimeType: "application/pdf" });
+  });
+
   it("pede resposta em JSON com o formato fixo, sem a chave $schema", async () => {
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-x" });
     await ia.extrair(entrada, bloco);

@@ -9,6 +9,8 @@
  *  - Erros vêm como `ApiError` com `status` (429 = limite); a mensagem traz a
  *    cota (…PerDay… / …PerMinute…) e o `retryDelay`. Tratado em fila.ts.
  * PDF vai pelo Files API (até 50 MB, guardado 48 h no Google); foto vai inline.
+ * O PDF enviado fica anotado (`envios`): na próxima rodada (Continuar, Tentar de novo)
+ * ele é conferido no Google com `files.get` e reaproveitado, sem subir de novo.
  */
 import { GoogleGenAI, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
 import type { z } from "zod";
@@ -31,6 +33,20 @@ export interface ConfigGemini {
   esperasLotadoMs?: number[];
   /** Avisado a cada consulta respondida e a cada erro de cota (uso do dia em Ajustes). */
   uso?: RegistroUso;
+  /** Onde fica anotado o PDF já enviado ao Google, por arquivo (ver enviosGemini.ts). */
+  envios?: GuardaEnvios;
+}
+
+/** PDF já enviado ao Files API do Google. */
+export interface EnvioGemini {
+  name: string;
+  uri: string;
+  mimeType: string;
+}
+
+export interface GuardaEnvios {
+  ler(arquivoId: string): Promise<EnvioGemini | undefined>;
+  gravar(arquivoId: string, envio: EnvioGemini): Promise<void>;
 }
 
 /** Erro 429 (cota): o pedidor avisa o registro de uso com a mensagem do Google. */
@@ -205,8 +221,29 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   /** arquivoId → Part já enviado (o mesmo PDF não sobe duas vezes). */
   const enviados = new Map<string, Promise<Part>>();
 
+  /** PDF anotado de outra rodada que ainda está ativo no Google (expirou ou é de outra chave: null). */
+  async function pdfJaEnviado(arquivo: ArquivoEntrada): Promise<Part | null> {
+    try {
+      const salvo = await config.envios?.ler(arquivo.id);
+      if (!salvo) return null;
+      const f = await ai.files.get({ name: salvo.name });
+      return f.state === "ACTIVE" && f.uri ? createPartFromUri(f.uri, f.mimeType ?? arquivo.mime) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Reaproveita o PDF já enviado; senão sobe, espera processar e anota. */
+  async function obterPdf(arquivo: ArquivoEntrada, sinal?: AbortSignal): Promise<Part> {
+    const reaproveitado = await pdfJaEnviado(arquivo);
+    if (reaproveitado) return reaproveitado;
+    const envio = await enviarPdf(arquivo, sinal);
+    await config.envios?.gravar(arquivo.id, envio).catch(() => {}); // anotar é só economia: falhar não para a análise
+    return createPartFromUri(envio.uri, envio.mimeType);
+  }
+
   /** Sobe o PDF e espera o Gemini terminar de processar. */
-  async function enviarPdf(arquivo: ArquivoEntrada, sinal?: AbortSignal): Promise<Part> {
+  async function enviarPdf(arquivo: ArquivoEntrada, sinal?: AbortSignal): Promise<EnvioGemini> {
     let f = await ai.files.upload({
       file: arquivo.blob,
       config: { mimeType: arquivo.mime, displayName: arquivo.nome, abortSignal: sinal },
@@ -218,7 +255,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
       f = await ai.files.get({ name: f.name! });
     }
     if (f.state === "FAILED" || !f.uri) throw new Error(`O Gemini não conseguiu ler o arquivo ${arquivo.nome}.`);
-    return createPartFromUri(f.uri, f.mimeType ?? arquivo.mime);
+    return { name: f.name!, uri: f.uri, mimeType: f.mimeType ?? arquivo.mime };
   }
 
   /** Partes de todos os arquivos: PDF por referência, foto pela página renderizada. */
@@ -227,7 +264,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
       entrada.arquivos.map(async (arquivo) => {
         if (arquivo.mime === "application/pdf") {
           if (!enviados.has(arquivo.id)) {
-            const envio = enviarPdf(arquivo, sinal);
+            const envio = obterPdf(arquivo, sinal);
             envio.catch(() => enviados.delete(arquivo.id)); // falhou: tenta subir de novo na próxima
             enviados.set(arquivo.id, envio);
           }

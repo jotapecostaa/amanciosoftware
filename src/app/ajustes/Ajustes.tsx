@@ -3,7 +3,7 @@
  * o que o sistema aprendeu, memória do Deca, categorias fora da relação e backup. Tudo fica neste computador.
  */
 import { CircleCheck, Download, ExternalLink, Eye, EyeOff, KeyRound, PlugZap, Trash2, TriangleAlert, Upload } from "lucide-react";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Botao } from "../../components/ui/Botao";
 import { CLASSE_ENTRADA, CampoTexto } from "../../components/ui/Campo";
 import { Chip } from "../../components/ui/Chip";
@@ -14,6 +14,7 @@ import type { ResultadoTeste } from "../../lib/analise/gemini";
 import { MODELOS_GRATIS } from "../../lib/analise/modelos";
 import { registroUsoGemini } from "../../lib/analise/usoGemini";
 import { AJUSTE_CORRECOES, type Correcao } from "../../lib/aprendizado";
+import { lerArmazenamento, pedirArmazenamentoPermanente, tamanho, type Armazenamento } from "../../lib/db/armazenamento";
 import { exportarBackup, importarBackup } from "../../lib/db/backup";
 import { gravarAjuste, lerAjuste, listarProjetos } from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
@@ -185,6 +186,37 @@ function SecaoCategorias({ inicial }: { inicial: Tipo[] }) {
   );
 }
 
+/** Quanto os projetos ocupam e se o navegador pode apagá-los quando o disco enche. */
+function Espaco() {
+  const [info, setInfo] = useState<Armazenamento | null | undefined>();
+  useEffect(() => {
+    void lerArmazenamento().then(setInfo);
+  }, []);
+  if (!info) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-suave">
+      {info.usadoBytes !== undefined && <span>{tamanho(info.usadoBytes)} usados neste navegador.</span>}
+      {info.permanente ? (
+        <span className="text-confirmado">Protegido: o navegador não apaga sozinho.</span>
+      ) : (
+        <>
+          <span>Sem proteção: se o disco encher, o navegador pode apagar os projetos.</span>
+          <button
+            type="button"
+            onClick={async () => {
+              await pedirArmazenamentoPermanente();
+              setInfo(await lerArmazenamento());
+            }}
+            className="min-h-10 rounded-full px-2 font-medium text-destaque underline underline-offset-2"
+          >
+            Proteger
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
 function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -235,6 +267,7 @@ function SecaoBackup({ aoImportar }: { aoImportar: () => void }) {
         />
       </div>
       <Mensagem aviso={aviso} />
+      <Espaco />
       <DialogoConfirmar
         aberto={arquivo !== null}
         titulo="Importar este backup?"

@@ -28,6 +28,8 @@ interface EditorItemProps {
   item: Esquadria;
   suprema: ConfigSuprema;
   aoSalvar: (novo: Esquadria) => void;
+  /** Mudança grande de uma vez (confirmar tudo, descartar recorte): salva e oferece Desfazer. */
+  aoSalvarComDesfazer: (novo: Esquadria, texto: string) => void;
   aoFocarOrigem: (origem: Origem, trecho?: string) => void;
   aoAjustarRecorte: () => void;
   aoAlternarRelacao: () => void;
@@ -86,7 +88,7 @@ function Grupo({ rotulo, c, children, aoAceitar, aoFocarOrigem, formatarFaixa, l
   );
 }
 
-export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRecorte, aoAlternarRelacao, aoRemover }: EditorItemProps) {
+export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFocarOrigem, aoAjustarRecorte, aoAlternarRelacao, aoRemover }: EditorItemProps) {
   const avisar = useAviso();
 
   async function copiar() {
@@ -225,6 +227,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
               const n = Math.round(Number(e.target.value));
               if (n > 0 && n !== item.quantidade.valor) salvar("quantidade", n);
             }}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             className={`${ENTRADA} tabular-nums`}
           />
         </Grupo>
@@ -287,7 +290,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
 
       <div className="flex flex-wrap gap-2 border-t border-linha pt-4">
         {precisaConferir(item) && (
-          <Botao Icone={CheckCheck} onClick={() => aoSalvar(confirmarItem(item, suprema))} title="Aceita todas as estimativas deste item">
+          <Botao Icone={CheckCheck} onClick={() => aoSalvarComDesfazer(confirmarItem(item, suprema), `${item.codigo.valor ?? "Item"} confirmado.`)} title="Aceita todas as estimativas deste item">
             Confirmar item
           </Botao>
         )}
@@ -301,7 +304,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoFocarOrigem, aoAjustarRe
           {item.imagem.tipo === "projeto" ? "Ajustar recorte" : "Recortar do projeto"}
         </Botao>
         {item.imagem.tipo === "projeto" && (
-          <Botao variante="fantasma" Icone={IconeImagem} onClick={() => aoSalvar({ ...item, imagem: { tipo: "ilustrativa" }, editadoPorPessoa: true })}>
+          <Botao variante="fantasma" Icone={IconeImagem} onClick={() => aoSalvarComDesfazer({ ...item, imagem: { tipo: "ilustrativa" }, editadoPorPessoa: true }, "Recorte descartado.")}>
             Descartar recorte
           </Botao>
         )}
