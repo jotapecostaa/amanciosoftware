@@ -40,4 +40,14 @@ describe("instrucaoExtracao", () => {
     expect(texto).toContain("Quarto 01, Quarto 02");
     expect(texto).toContain("Expedição (2)");
   });
+
+  it("erros vistos nos testes reais viram regra: tipo do quadro manda, peitoril, área externa, contar todos", () => {
+    const texto = instrucaoExtracao(arquivos, bloco);
+    expect(texto).toMatch(/tipo de abertura escrito no quadro[\s\S]{0,140}manda/i);
+    expect(texto).toContain("1,50x1,00/1,10");
+    expect(texto).toMatch(/peitoril/i);
+    expect(texto).toMatch(/área de serviço externa, varanda/i);
+    expect(texto).toMatch(/TODOS os rótulos/);
+    expect(texto).toMatch(/parede entre dois ambientes, pequeno demais[\s\S]{0,80}"estimado"/);
+  });
 });

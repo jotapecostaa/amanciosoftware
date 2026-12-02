@@ -27,7 +27,7 @@ function item(
     tipo: { valor: tipo, status: "confirmado", origem: quadro },
     modelo: { valor: modelo, status: "confirmado", origem: quadro },
     material: { valor: material, status: "confirmado", origem: { ...quadro, trecho: material === "aluminio" ? "Alumínio branco" : "Madeira" } },
-    quantidade: { valor: quantidade, status: "confirmado", origem: quadro },
+    quantidade: { valor: quantidade, status: "confirmado", origem: { ...quadro, trecho: `${codigo} — ${quantidade} un.` } },
     medida: {
       valor: { largura, altura, referencia: "nao_informado" },
       status: "confirmado",

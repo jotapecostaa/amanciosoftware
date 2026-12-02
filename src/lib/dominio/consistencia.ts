@@ -49,6 +49,19 @@ function converterCampo<T>(c: Omit<CampoIa, "valor" | "faixa"> & { valor: T | nu
 }
 
 /**
+ * Quantidade "confirmada" precisa ter o número escrito no trecho lido (tirando o próprio
+ * código: "P1" não prova 1 unidade). Teste real: a IA marcava como confirmada a contagem
+ * de rótulos na planta, e a revisão não pedia para conferir.
+ */
+function quantidadeProvada(q: Campo<number>, codigo: string | null): Campo<number> {
+  if (q.status !== "confirmado" || q.manual || q.valor === null || !q.origem?.trecho) return q;
+  const trecho = q.origem.trecho.toLowerCase();
+  const semCodigo = codigo?.trim() ? trecho.split(codigo.trim().toLowerCase()).join(" ") : trecho;
+  if (new RegExp(`(^|\\D)0*${q.valor}(\\D|$)`).test(semCodigo)) return q;
+  return { ...q, status: "estimado", base: "contagem na planta (o projeto não escreve a quantidade)", confianca: "media" };
+}
+
+/**
  * Transforma a esquadria devolvida pela IA no item do sistema:
  * gera id, liga ao projeto, valida todos os selos e deixa a Suprema para as regras.
  */
@@ -61,7 +74,7 @@ export function normalizarEsquadria(e: EsquadriaIa, projetoId: string): Esquadri
     tipo: converterCampo(e.tipo),
     modelo: converterCampo(e.modelo),
     material: converterCampo(e.material),
-    quantidade: converterCampo(e.quantidade),
+    quantidade: quantidadeProvada(converterCampo(e.quantidade), e.codigo.valor),
     medida: converterCampo(e.medida),
     vidro: converterCampo(e.vidro),
     acabamento: converterCampo(e.acabamento),

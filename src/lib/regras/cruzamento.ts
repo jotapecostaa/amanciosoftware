@@ -9,13 +9,43 @@ const pagina = (e: Esquadria) => e.medida.origem?.pagina ?? e.codigo.origem?.pag
 
 const confirmados = (e: Esquadria) => CAMPOS_COM_SELO.filter((c) => e[c].status === "confirmado").length;
 
+/** "Sala, Cozinha" → ["Sala", "Cozinha"]. */
+const partesAmbiente = (e: Esquadria) => (e.ambiente.valor ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+/** Ambientes de todas as ocorrências, sem repetir, na ordem em que aparecem. */
+function juntarAmbientes(grupo: Esquadria[], vencedor: Esquadria): Esquadria["ambiente"] {
+  const vistos = new Map<string, string>();
+  for (const e of [vencedor, ...grupo]) for (const a of partesAmbiente(e)) if (!vistos.has(normalizar(a))) vistos.set(normalizar(a), a);
+  const valor = [...vistos.values()].join(", ");
+  return valor && valor !== vencedor.ambiente.valor ? { ...vencedor.ambiente, valor } : vencedor.ambiente;
+}
+
+/**
+ * Sem quantidade do quadro, cada parte do projeto conta só as plantas que leu: soma as
+ * contagens de páginas e ambientes diferentes (ex.: térreo e superior). Mesma página ou
+ * mesmos ambientes = a mesma planta vista duas vezes, não soma.
+ */
+function somarContagens(grupo: Esquadria[], vencedor: Esquadria): Esquadria["quantidade"] {
+  if (grupo.some((e) => e.quantidade.status === "confirmado" || e.quantidade.valor === null)) return vencedor.quantidade;
+  const paginas = grupo.map(pagina);
+  const ambientes = grupo.map((e) => partesAmbiente(e).map(normalizar).sort().join("|"));
+  if (paginas.some((p) => p === undefined) || new Set(paginas).size < grupo.length || new Set(ambientes).size < grupo.length) return vencedor.quantidade;
+  const lista = [...paginas].sort((a, b) => a! - b!).join(" e ");
+  return {
+    valor: grupo.reduce((soma, e) => soma + e.quantidade.valor!, 0),
+    status: "estimado",
+    base: `Soma da contagem nas plantas (págs. ${lista})`,
+    confianca: "media",
+  };
+}
+
 /**
  * Junta itens repetidos: mesmo código e mesma medida (ex.: a IA achou J01 em
- * dois blocos de páginas). Fica o item com mais dados confirmados.
- * Itens sem código ou sem medida nunca são juntados.
+ * dois blocos de páginas). Fica o item com mais dados confirmados, com os ambientes
+ * de todos e, sem quadro, a soma das contagens. Sem código ou sem medida: nunca junta.
  */
 export function mesclarRepetidos(itens: Esquadria[]): Esquadria[] {
-  const melhorPorChave = new Map<string, Esquadria>();
+  const grupos = new Map<string, Esquadria[]>();
   const chaveDe = (e: Esquadria) =>
     e.codigo.valor && e.medida.valor
       ? `${normalizar(e.codigo.valor)}|${e.medida.valor.largura}x${e.medida.valor.altura}`
@@ -23,12 +53,17 @@ export function mesclarRepetidos(itens: Esquadria[]): Esquadria[] {
 
   for (const e of itens) {
     const chave = chaveDe(e);
-    if (!chave) continue;
-    const atual = melhorPorChave.get(chave);
-    if (!atual || confirmados(e) > confirmados(atual)) melhorPorChave.set(chave, e);
+    if (chave) grupos.set(chave, [...(grupos.get(chave) ?? []), e]);
   }
-  const vencedores = new Set([...melhorPorChave.values()].map((e) => e.id));
-  return itens.filter((e) => chaveDe(e) === null || vencedores.has(e.id));
+  const vencedores = new Map<string, Esquadria>();
+  for (const grupo of grupos.values()) {
+    const vencedor = grupo.reduce((melhor, e) => (confirmados(e) > confirmados(melhor) ? e : melhor));
+    vencedores.set(
+      vencedor.id,
+      grupo.length === 1 ? vencedor : { ...vencedor, ambiente: juntarAmbientes(grupo, vencedor), quantidade: somarContagens(grupo, vencedor) },
+    );
+  }
+  return itens.flatMap((e) => (chaveDe(e) === null ? [e] : vencedores.has(e.id) ? [vencedores.get(e.id)!] : []));
 }
 
 /** Marca como "conferir" as medidas de itens com o mesmo código e medidas diferentes. */

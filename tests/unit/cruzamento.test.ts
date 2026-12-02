@@ -46,6 +46,37 @@ describe("mesclarRepetidos", () => {
     expect(mesclarRepetidos([esquadria({ medida: medida(1200, 1000, 2) }), esquadria({ medida: medida(1500, 1000, 5) })])).toHaveLength(2);
   });
 
+  it("mesmo código em partes diferentes do projeto: junta os ambientes das duas (térreo e superior)", () => {
+    const terreo = esquadria({ ambiente: campoOk("Sala, Cozinha"), medida: medida(1200, 1000, 1) });
+    const superior = esquadria({ ambiente: campoOk("Quarto 01, Sala"), medida: medida(1200, 1000, 12) });
+    const [r] = mesclarRepetidos([terreo, superior]);
+    expect(r!.ambiente.valor).toBe("Sala, Cozinha, Quarto 01");
+  });
+
+  const contada = (n: number, pagina: number, ambiente: string) =>
+    esquadria({
+      codigo: campoOk("J01", pagina),
+      ambiente: campoOk(ambiente, pagina),
+      quantidade: { valor: n, status: "estimado", base: "contagem na planta", confianca: "media" },
+      medida: medida(1200, 1000, pagina),
+    });
+
+  it("sem quadro com quantidade: soma a contagem de plantas de páginas diferentes", () => {
+    const [r] = mesclarRepetidos([contada(2, 1, "Quarto 01, Quarto 02"), contada(1, 12, "Suíte")]);
+    expect(r!.quantidade).toMatchObject({ valor: 3, status: "estimado", base: "Soma da contagem nas plantas (págs. 1 e 12)" });
+  });
+
+  it("quantidade do quadro (confirmada) vale sozinha: nunca soma", () => {
+    const doQuadro = esquadria({ quantidade: campoOk(4, 3), medida: medida(1200, 1000, 3) });
+    const [r] = mesclarRepetidos([doQuadro, contada(2, 1, "Sala")]);
+    expect(r!.quantidade.valor).toBe(4);
+  });
+
+  it("mesma página ou mesmos ambientes (a IA viu a mesma planta duas vezes): não soma", () => {
+    expect(mesclarRepetidos([contada(2, 1, "Sala"), contada(2, 1, "Sala")])[0]!.quantidade.valor).toBe(2);
+    expect(mesclarRepetidos([contada(2, 1, "Sala"), contada(2, 5, "Sala")])[0]!.quantidade.valor).toBe(2);
+  });
+
   it("itens sem código nunca são mesclados", () => {
     const semCodigo = () => esquadria({ codigo: { valor: null, status: "conferir", base: "sem código" } });
     expect(mesclarRepetidos([semCodigo(), semCodigo()])).toHaveLength(2);

@@ -67,6 +67,20 @@ describe("normalizarEsquadria", () => {
     expect(e.medida.status).toBe("conferir");
     expect(e.codigo.status).toBe("confirmado");
   });
+
+  it("quantidade 'confirmada' cujo trecho não tem o número (a IA só contou rótulos): vira estimada (teste real)", () => {
+    const contada = normalizarEsquadria({ ...ia, codigo: { valor: "P1", status: "confirmado", origem }, quantidade: { valor: 2, status: "confirmado", origem: { ...origem, trecho: "P1" } } }, "p1");
+    expect(contada.quantidade).toMatchObject({ valor: 2, status: "estimado", base: expect.stringMatching(/contagem na planta/), confianca: "media" });
+  });
+
+  it("quantidade escrita no quadro continua confirmada ('09 UNIDADES', 'Q. 4')", () => {
+    const comCodigo = (q: number, trecho: string) =>
+      normalizarEsquadria({ ...ia, codigo: { valor: "P1", status: "confirmado", origem }, quantidade: { valor: q, status: "confirmado", origem: { ...origem, trecho } } }, "p1").quantidade.status;
+    expect(comCodigo(9, "09 UNIDADES")).toBe("confirmado");
+    expect(comCodigo(4, "4")).toBe("confirmado");
+    expect(comCodigo(1, "P1 ... 1")).toBe("confirmado");
+    expect(comCodigo(1, "P1")).toBe("estimado");
+  });
 });
 
 describe("esquadriaIaSchema", () => {

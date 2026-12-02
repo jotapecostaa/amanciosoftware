@@ -64,6 +64,8 @@ REGRAS — siga todas:
    - "estimado" quando você deduz; diga a base em uma frase e a confiança (alta, media, baixa).
    - "conferir" quando não há informação ou há contradição; valor null e o motivo em base.
 3. Medidas SEMPRE em milímetros (1,20 m = 1200; 120 cm = 1200). Em referencia diga se é do "vao" ou da "esquadria"; se o projeto não disser, "nao_informado".
+   Formato L x H / P (ex.: "1,50x1,00/1,10"): P é o PEITORIL (altura do piso até a janela), não entra na medida;
+   escreva "peitoril 1100 mm" em observacoesWVetro. Coluna "Peitoril" do quadro: o mesmo.
 4. Medida faltando — estime nesta ordem e pare no primeiro nível possível:
    a) cota escrita em outra página (status "confirmado" com essa origem);
    b) ESCALA DA PLANTA, como o orçamentista faz com a régua: na mesma planta, escolha uma cota ESCRITA de parede ou ambiente
@@ -77,15 +79,21 @@ REGRAS — siga todas:
 ${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
 5. Quantidade: do quadro de esquadrias; sem quadro (ou quadro sem coluna de quantidade), conte os rótulos na planta
-   (estimado, base "contagem na planta"). Com quadro, confira com a contagem na planta; se não bater, fique com o quadro
+   (estimado, base "contagem na planta"). Conte TODOS os rótulos do código nas plantas destas páginas, um por unidade,
+   inclusive os pequenos perto de portas de banheiro, circulação e área de serviço. Com quadro, confira com a contagem na planta; se não bater, fique com o quadro
    e escreva a contagem da planta em observacoesWVetro.
 5b. AMBIENTE vem da PLANTA BAIXA, não do quadro: ache cada rótulo do código (o círculo ou etiqueta J1, P2...) e veja
    em que ambiente ele está, com o nome escrito na planta. O mesmo código em vários ambientes: liste TODOS, separados
    por vírgula, com a contagem entre parênteses quando repetir ("Quarto 01, Quarto 02"; "Expedição (2), Sala de Higienização").
    Na parede entre dois ambientes: janela fica no ambiente interno; porta, no ambiente para onde ela abre.
-   Status "confirmado" quando leu o rótulo e o nome do ambiente na planta (trecho = nome do ambiente); "estimado" se
-   deduziu pela posição; "conferir" só se não há planta com o rótulo.
+   Área de serviço externa, varanda, calçada, pátio e quintal são lado de FORA: a janela é do ambiente interno vizinho.
+   Status "confirmado" SÓ quando cada rótulo está legível e DENTRO do ambiente (trecho = nome do ambiente). Rótulo na
+   parede entre dois ambientes, pequeno demais ou que você deduziu pela posição: "estimado", dizendo qual ficou em dúvida.
+   "conferir" só se não há planta com o rótulo.
 6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro.
+   O tipo de abertura escrito no quadro ou na legenda (correr, abrir/giro, basculante, maxim-ar, pivotante, vai e vem,
+   fixa) manda: tipo e modelo seguem o que está escrito, o desenho só completa folhas e fixos. Ex.: quadro "Abrir" numa
+   janela = "JANELA DE ABRIR", nunca maxim-ar. Nº de folhas que não aparece em lugar nenhum: não escreva no modelo; diga em observacoesWVetro.
    modelo: ANALISE O DESENHO como um orçamentista experiente, não encaixe em padrão. Olhe a vista/elevação/detalhe
    da esquadria (e a planta, o corte e a legenda) e escreva o modelo NO FORMATO DO W.VETRO: o modelo base (tipologia +
    nº de folhas com 2 dígitos) e depois cada parte da composição separada por " | ", em maiúsculas. Exemplos reais do W.Vetro:
