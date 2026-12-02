@@ -230,22 +230,32 @@ describe("executarAnalise", () => {
     expect(await banco.progresso.count()).toBe(0);
   });
 
-  it("lê em partes de até 4 páginas (respostas menores e mais rápidas; até 3 ao mesmo tempo)", async () => {
-    const { projetoId, comArquivo } = await projetoComPaginas(9);
-    const ia = criarAnalisadorSimulado([1, 5, 9].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+  it("lê em partes de até 10 páginas (com 4 a leitura piorou)", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(12);
+    const ia = criarAnalisadorSimulado([1, 5, 12].map((n) => comArquivo(itemIa(`J${n}`, n))));
     await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso });
-    expect(ia.chamadas.extrair).toBe(3); // 4 + 4 + 1
+    expect(ia.chamadas.extrair).toBe(2); // 10 + 2
   });
 
-  it("análise parada com parte antiga grande (10 páginas): ao continuar, divide a parte pendente em partes de até 4", async () => {
-    const { projetoId, comArquivo } = await projetoComPaginas(9);
-    const arquivoId = (await repo.listarArquivos(projetoId))[0]!.id;
-    const paginas = Array.from({ length: 9 }, (_, i) => ({ arquivoId, pagina: i + 1 }));
-    const antigo = { id: paginas.map((p) => `${p.arquivoId}:${p.pagina}`).join(","), paginas, contexto: [] };
-    await repo.gravarProgresso({ projetoId, etapa: "extracao", concluido: 0, total: 1, pendente: [antigo.id], dados: { blocos: [antigo] } });
-    const ia = criarAnalisadorSimulado([1, 5, 9].map((n) => comArquivo(itemIa(`J0${n}`, n))));
-    expect(await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso })).toBe("concluido");
-    expect(ia.chamadas.extrair).toBe(3);
-    expect((await repo.listarItens(projetoId)).map((e) => e.codigo.valor).sort()).toEqual(["J01", "J05", "J09"]);
+  it("mapa com o id do arquivo escrito errado (projeto de um arquivo): vale pela página, o quadro não se perde", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(3);
+    const base = criarAnalisadorSimulado([1, 3].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    const contextos: number[][] = [];
+    const ia = {
+      ...base,
+      mapear: async () => ({
+        paginas: [
+          { arquivoId: "a.pdf", pagina: 1, tipo: "planta", temEsquadria: true },
+          { arquivoId: "a.pdf", pagina: 2, tipo: "quadro", temEsquadria: true },
+          { arquivoId: "a.pdf", pagina: 3, tipo: "planta", temEsquadria: true },
+        ],
+      }),
+      extrair: async (...a: Parameters<typeof base.extrair>) => {
+        contextos.push(a[1].contexto.map((p) => p.pagina));
+        return base.extrair(...a);
+      },
+    };
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso, tamanhoBloco: 1 });
+    expect(contextos.filter((c) => c.includes(2))).toHaveLength(2); // as plantas leem com o quadro (pág. 2) de consulta
   });
 });

@@ -106,8 +106,8 @@ export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFoc
   const grupo = { aoFocarOrigem };
 
   /** Campo de texto que salva ao sair (só se mudou). */
-  const texto = (campo: "codigo" | "ambiente" | "modelo" | "vidro" | "acabamento", rotulo: string) => (
-    <Grupo rotulo={rotulo} c={item[campo]} aoAceitar={aceitar(campo)} {...grupo}>
+  const texto = (campo: "codigo" | "ambiente" | "modelo" | "vidro" | "acabamento", rotulo: string, largo = false) => (
+    <Grupo rotulo={rotulo} c={item[campo]} aoAceitar={aceitar(campo)} largo={largo} {...grupo}>
       <input
         key={`${item.id}-${campo}-${item[campo].valor}`}
         aria-label={rotulo}
@@ -131,7 +131,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFoc
     } else setRascunho((r) => ({ ...r, ...parcial }));
   };
   const numeroMm = (dim: "largura" | "altura", rotulo: string) => (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-suave">
+    <label className="flex min-w-0 flex-col gap-1 text-xs text-suave">
       {rotulo}
       <input
         key={`${item.id}-${dim}-${medida?.[dim]}`}
@@ -155,15 +155,16 @@ export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFoc
       <div className="grid gap-3 sm:grid-cols-2">
         <figure className="flex flex-col gap-1.5">
           <figcaption className="text-xs font-semibold tracking-wide text-suave">Desenho do modelo (vai no PDF)</figcaption>
-          <div className="grid h-40 place-items-center rounded-xl bg-white p-2">
-            <DesenhoModelo item={item} className="max-h-full max-w-full" />
+          {/* flex + size-full: o desenho cabe na caixa (max-h-full não limitava e ele vazava sobre os campos) */}
+          <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-white p-2">
+            <DesenhoModelo item={item} className="size-full" />
           </div>
         </figure>
         {item.imagem.recorte && (
           <figure className="flex flex-col gap-1.5">
             <figcaption className="text-xs font-semibold tracking-wide text-suave">Recorte do projeto (para conferir)</figcaption>
-            <div className="grid h-40 place-items-center rounded-xl bg-white p-2">
-              <Miniatura blob={item.imagem.recorte} alt={`Recorte do projeto: ${item.codigo.valor ?? "item"}`} className="max-h-full max-w-full object-contain" />
+            <div className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-white p-2">
+              <Miniatura blob={item.imagem.recorte} alt={`Recorte do projeto: ${item.codigo.valor ?? "item"}`} className="size-full object-contain" />
             </div>
           </figure>
         )}
@@ -182,7 +183,7 @@ export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFoc
             ))}
           </select>
         </Grupo>
-        {texto("modelo", "Modelo")}
+        {texto("modelo", "Modelo", true) /* nome do W.Vetro é longo: linha inteira */}
 
         <Grupo
           rotulo="Medida"
@@ -195,10 +196,11 @@ export function EditorItem({ item, suprema, aoSalvar, aoSalvarComDesfazer, aoFoc
           }}
           {...grupo}
         >
-          <div className="flex flex-wrap gap-3">
+          {/* Celular: largura e altura lado a lado, "Medida do" embaixo (três numa linha cortava o número) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {numeroMm("largura", "Largura (mm)")}
             {numeroMm("altura", "Altura (mm)")}
-            <label className="flex min-w-[8rem] flex-1 flex-col gap-1 text-xs text-suave">
+            <label className="col-span-2 flex flex-col gap-1 text-xs text-suave sm:col-span-1">
               Medida do
               <select
                 value={medida?.referencia ?? "nao_informado"}

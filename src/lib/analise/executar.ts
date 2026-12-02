@@ -47,10 +47,11 @@ interface DadosProgresso {
 }
 
 /**
- * Páginas por parte da leitura. Parte grande = resposta enorme da IA (cada esquadria com
- * trecho e página de cada campo), que levava minutos e deixava a barra parada.
+ * Páginas por parte da leitura. Partes de 4 (teste de 12/2026) leram pior: menos
+ * esquadrias, ambientes e medidas errados (a IA acha mal as páginas exatas dentro do PDF
+ * e o quadro de esquadrias pesa menos). 10 é o que lia bem; o tempo limite cobre a demora.
  */
-const TAMANHO_BLOCO_PADRAO = 4;
+const TAMANHO_BLOCO_PADRAO = 10;
 /** Consultas ao Gemini ao mesmo tempo na extração e nas imagens. */
 const CONSULTAS_SIMULTANEAS = 3;
 /** Páginas por consulta no recorte dos desenhos (economiza a cota do dia). */
@@ -95,11 +96,18 @@ function descreverPaginas(paginas: RefPagina[]): string {
  * Sem isso, uma página esquecida nunca era lida, e um mapa vazio dava 0 itens.
  */
 export function completarMapa(mapa: MapaProjeto | null, paginas: { arquivoId: string; numero: number }[]): MapaProjeto {
-  const daIa = new Map((mapa?.paginas ?? []).map((p) => [chavePagina(p), p]));
+  const ids = new Set(paginas.map((p) => p.arquivoId));
+  const umArquivo = ids.size === 1 ? [...ids][0]! : null;
+  // Projeto de um arquivo só: id escrito errado pela IA (ex.: o nome do arquivo) vale pelo
+  // número da página. Sem isso o quadro de esquadrias se perdia e ambiente e medida pioravam.
+  const daIa = new Map(
+    (mapa?.paginas ?? []).map((p) => [chavePagina(!ids.has(p.arquivoId) && umArquivo ? { ...p, arquivoId: umArquivo } : p), p]),
+  );
   return {
-    paginas: paginas.map(
-      (p) => daIa.get(`${p.arquivoId}:${p.numero}`) ?? { arquivoId: p.arquivoId, pagina: p.numero, tipo: "outro", temEsquadria: true },
-    ),
+    paginas: paginas.map((p) => {
+      const lida = daIa.get(`${p.arquivoId}:${p.numero}`);
+      return lida ? { ...lida, arquivoId: p.arquivoId } : { arquivoId: p.arquivoId, pagina: p.numero, tipo: "outro", temEsquadria: true };
+    }),
   };
 }
 
@@ -117,24 +125,6 @@ export function montarBlocos(mapa: MapaProjeto, tamanho: number): Bloco[] {
     blocos.push({ id: paginas.map(chavePagina).join(","), paginas, contexto: extra });
   }
   return blocos;
-}
-
-/**
- * Análise parada com partes maiores que o tamanho atual (ex.: de antes, com 10 páginas):
- * divide as partes ainda pendentes. null = nada a dividir.
- */
-function dividirPendentes(p: ProgressoSalvo, tamanho: number): ProgressoSalvo | null {
-  const { blocos } = p.dados as DadosProgresso;
-  /** id da parte grande → as partes menores que a substituem. */
-  const partes = new Map<string, Bloco[]>();
-  for (const b of blocos) {
-    if (!p.pendente.includes(b.id) || b.paginas.length <= tamanho) continue;
-    partes.set(b.id, emLotes(b.paginas, tamanho).map((paginas) => ({ id: paginas.map(chavePagina).join(","), paginas, contexto: b.contexto })));
-  }
-  if (partes.size === 0) return null;
-  const novos = blocos.flatMap((b) => partes.get(b.id) ?? [b]);
-  const pendente = p.pendente.flatMap((id) => partes.get(id)?.map((b) => b.id) ?? [id]);
-  return { ...p, total: novos.length, pendente, dados: { ...(p.dados as object), blocos: novos } };
 }
 
 /** Item de aviso quando a IA não conseguiu ler um bloco de páginas. */
@@ -325,8 +315,6 @@ export async function executarAnalise(
 
     // 2. Extração, bloco a bloco
     if (progresso!.etapa === "extracao") {
-      const dividido = dividirPendentes(progresso!, tamanhoBloco);
-      if (dividido) await salvar(dividido);
       const { blocos } = progresso!.dados as DadosProgresso;
       await emParalelo([...progresso!.pendente], CONSULTAS_SIMULTANEAS, async (id) => {
         const bloco = blocos.find((b) => b.id === id)!;

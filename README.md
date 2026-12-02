@@ -88,8 +88,8 @@ flowchart LR
     G --> H[Lançamento no W.Vetro]
 ```
 
-- A leitura usa o **Gemini do Google, plano grátis**. Lê em partes de até 4 páginas, 3 ao mesmo tempo
-  (cada consulta tem no máximo 5 min; a tela mostra há quanto tempo espera o Google), e
+- A leitura usa o **Gemini do Google, plano grátis**. Lê em partes de até 10 páginas, 3 ao mesmo tempo
+  (cada consulta tem no máximo 10 min; a tela mostra há quanto tempo espera o Google), e
   salva cada um na hora: se o limite diário acabar, a análise continua no dia seguinte de onde parou.
   O recorte dos desenhos junta até 5 páginas por consulta, para gastar menos da cota do dia.
   Toda página entra na leitura, mesmo a que a IA esquecer no mapa. **Parar análise** guarda

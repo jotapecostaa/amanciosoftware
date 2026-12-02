@@ -43,7 +43,7 @@ export interface ConfigGemini {
  * Tempo máximo de cada consulta da análise. A leitura das esquadrias é a mais longa
  * (resposta grande); sem limite, um pedido que o Google não devolve travava a tela.
  */
-const LIMITES_ANALISE_MS: Record<keyof Analisador, number> = { mapear: 180_000, extrair: 300_000, localizar: 180_000 };
+const LIMITES_ANALISE_MS: Record<keyof Analisador, number> = { mapear: 180_000, extrair: 600_000, localizar: 180_000 };
 
 /** PDF já enviado ao Files API do Google. */
 export interface EnvioGemini {

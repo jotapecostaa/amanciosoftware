@@ -194,7 +194,7 @@ export function Analise() {
         </p>
 
         {estado === "rodando" && agora - desde > 15_000 && (
-          <p className="text-sm text-suave">A barra anda quando uma parte termina. Cada parte (até 4 páginas) pode levar alguns minutos; o que termina fica salvo.</p>
+          <p className="text-sm text-suave">A barra anda quando uma parte termina. Cada parte (até 10 páginas) pode levar alguns minutos; o que termina fica salvo.</p>
         )}
         {estado === "rodando" && (
           <Botao variante="secundario" Icone={CircleStop} onClick={() => pararAnalise(id)} title="Para de consultar o Gemini (economiza a cota). Dá para continuar depois.">
