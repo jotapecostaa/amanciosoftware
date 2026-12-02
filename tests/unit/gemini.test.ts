@@ -303,4 +303,10 @@ describe("criarPedidorGemini (usado pelo Deca)", () => {
     await criarPedidorGemini({ chave: "k", modelo: "gemini-3.8-flash", esperasLotadoMs: [5] })({ contents: "oi", schema: z.object({}), aoEsperar });
     expect(aoEsperar).toHaveBeenCalledWith("gemini-3.8-flash", 5);
   });
+
+  it("análise: consulta que não volta para no tempo limite com erro claro (ErroDemorou)", async () => {
+    generateContent.mockImplementation(({ config }: { config: { abortSignal: AbortSignal } }) => new Promise((_ok, falhar) => config.abortSignal.addEventListener("abort", () => falhar(new DOMException("aborted", "AbortError")))));
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", limitesMs: { extrair: 30 } });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ name: "ErroDemorou" });
+  });
 });

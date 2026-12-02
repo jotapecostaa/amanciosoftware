@@ -37,4 +37,13 @@ export function plural(n: number, palavra: string, plural = `${palavra}s`): stri
 }
 
 /** "Orçamento 2026-001", ou aviso quando o nº ainda não foi informado (é opcional). */
+/** 45000 → "45 s"; 65000 → "1 min 05 s"; 180000 → "3 min". */
+export function duracao(ms: number): string {
+  const total = Math.round(ms / 1000);
+  const min = Math.floor(total / 60);
+  const s = total % 60;
+  if (!min) return `${s} s`;
+  return s ? `${min} min ${String(s).padStart(2, "0")} s` : `${min} min`;
+}
+
 export const rotuloOrcamento = (numero: string) => (numero.trim() ? `Orçamento ${numero.trim()}` : "Sem nº de orçamento");

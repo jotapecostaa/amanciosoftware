@@ -229,4 +229,11 @@ describe("executarAnalise", () => {
     expect(await banco.itens.count()).toBe(0);
     expect(await banco.progresso.count()).toBe(0);
   });
+
+  it("lê em partes de até 4 páginas (respostas menores e mais rápidas; até 3 ao mesmo tempo)", async () => {
+    const { projetoId, comArquivo } = await projetoComPaginas(9);
+    const ia = criarAnalisadorSimulado([1, 5, 9].map((n) => comArquivo(itemIa(`J0${n}`, n))));
+    await executarAnalise(projetoId, ia, semProgresso, { recortar: recortarFalso });
+    expect(ia.chamadas.extrair).toBe(3); // 4 + 4 + 1
+  });
 });

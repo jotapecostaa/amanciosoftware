@@ -16,6 +16,7 @@ export type MotivoErroGemini =
   | "limite_minuto"
   | "sobrecarregado"
   | "sem_conexao"
+  | "demorou"
   | "outro";
 
 export interface ErroGemini {
@@ -45,6 +46,9 @@ export function explicarErroGemini(erro: unknown, modelo?: string): ErroGemini {
   const detalhe = mensagemGoogle(bruta).slice(0, 300) || undefined;
   const nomeModelo = modelo ? `"${modelo}"` : "escolhido";
 
+  if ((erro as Error)?.name === "ErroDemorou") {
+    return { motivo: "demorou", texto: `${(erro as Error).message} O que já foi lido está salvo.` };
+  }
   if (!status) {
     return {
       motivo: "sem_conexao",

@@ -46,7 +46,11 @@ interface DadosProgresso {
   blocos: Bloco[];
 }
 
-const TAMANHO_BLOCO_PADRAO = 10;
+/**
+ * Páginas por parte da leitura. Parte grande = resposta enorme da IA (cada esquadria com
+ * trecho e página de cada campo), que levava minutos e deixava a barra parada.
+ */
+const TAMANHO_BLOCO_PADRAO = 4;
 /** Consultas ao Gemini ao mesmo tempo na extração e nas imagens. */
 const CONSULTAS_SIMULTANEAS = 3;
 /** Páginas por consulta no recorte dos desenhos (economiza a cota do dia). */

@@ -4,6 +4,7 @@
  * diário (continuar depois), erro (tentar de novo) e concluído (abre a revisão sozinha).
  *
  * Momento visual: uma linha de "scan" varre as páginas enquanto a IA lê.
+ * A barra só anda quando uma parte termina: a tela mostra há quanto tempo espera o Google.
  */
 import { CircleStop, Clock, Crop, FileSearch, KeyRound, ListChecks, RotateCw, ScanText, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ import type { EtapaAnalise, Progresso } from "../../lib/analise/analisador";
 import { executarAnalise, type ResultadoExecucao } from "../../lib/analise/executar";
 import * as repo from "../../lib/db/repositorio";
 import { useConsulta } from "../../lib/db/useConsulta";
-import { plural } from "../../lib/formatos";
+import { duracao, plural } from "../../lib/formatos";
 import { explicarErroGemini } from "../../lib/analise/errosGemini";
 import { CotaGemini } from "../ajustes/CotaGemini";
 import { acompanharAnalise, pararAnalise } from "./acompanhar";
@@ -49,6 +50,9 @@ export function Analise() {
   const [mensagemErro, setMensagemErro] = useState("");
   /** Modelo reserva que leu parte do projeto (o escolhido estava lotado). */
   const [reserva, setReserva] = useState<string | null>(null);
+  /** Quando chegou o último progresso, e o relógio da tela (para "esperando há 2 min"). */
+  const [desde, setDesde] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
 
   /** Roda a análise de novo (continuar depois do limite ou tentar após erro). */
   function retomar() {
@@ -61,7 +65,14 @@ export function Analise() {
 
   useEffect(() => {
     let ativo = true;
-    const { promessa, parar } = acompanharAnalise(id, rodarAnalise(id, search), { progresso: setProgresso, reserva: setReserva });
+    const ouvinte = {
+      progresso: (p: Progresso) => {
+        setProgresso(p);
+        setDesde(Date.now());
+      },
+      reserva: setReserva,
+    };
+    const { promessa, parar } = acompanharAnalise(id, rodarAnalise(id, search), ouvinte);
     promessa
       .then((r) => {
         if (!ativo) return;
@@ -84,6 +95,12 @@ export function Analise() {
       parar();
     };
   }, [id, search, navegar, rodada]);
+
+  useEffect(() => {
+    if (estado !== "rodando") return;
+    const relogio = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(relogio);
+  }, [estado]);
 
   if (estado === "sem_chave") {
     return (
@@ -111,7 +128,7 @@ export function Analise() {
           </h1>
           <p className="mt-2 text-suave" aria-live="polite">
             {estado === "rodando"
-              ? `${progresso.mensagem}…`
+              ? `${progresso.mensagem}…${agora - desde > 15_000 ? ` Esperando o Google há ${duracao(agora - desde)}.` : ""}`
               : estado === "limite"
                 ? "Limite diário do Gemini grátis atingido. O que já foi lido está salvo."
                 : estado === "parada"
@@ -176,6 +193,9 @@ export function Analise() {
           <span className="text-suave">{totalItens === 1 ? "encontrada" : "encontradas"} até agora</span>
         </p>
 
+        {estado === "rodando" && agora - desde > 15_000 && (
+          <p className="text-sm text-suave">A barra anda quando uma parte termina. Cada parte (até 4 páginas) pode levar alguns minutos; o que termina fica salvo.</p>
+        )}
         {estado === "rodando" && (
           <Botao variante="secundario" Icone={CircleStop} onClick={() => pararAnalise(id)} title="Para de consultar o Gemini (economiza a cota). Dá para continuar depois.">
             Parar análise

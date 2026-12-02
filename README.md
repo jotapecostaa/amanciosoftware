@@ -88,7 +88,8 @@ flowchart LR
     G --> H[Lançamento no W.Vetro]
 ```
 
-- A leitura usa o **Gemini do Google, plano grátis**. Lê até 3 blocos ao mesmo tempo e
+- A leitura usa o **Gemini do Google, plano grátis**. Lê em partes de até 4 páginas, 3 ao mesmo tempo
+  (cada consulta tem no máximo 5 min; a tela mostra há quanto tempo espera o Google), e
   salva cada um na hora: se o limite diário acabar, a análise continua no dia seguinte de onde parou.
   O recorte dos desenhos junta até 5 páginas por consulta, para gastar menos da cota do dia.
   Toda página entra na leitura, mesmo a que a IA esquecer no mapa. **Parar análise** guarda
@@ -255,7 +256,7 @@ Tudo gratuito. Versões fixas no `package.json`.
 
 ## Testes
 
-- **261 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
+- **265 testes unitários:** selos, leitura de medidas (`1,20 x 1,00`, `120x100`,
   `1.200 x 1.000 mm`...), Suprema, cruzamento, banco e backup, análise com retomada
   após limite diário, resposta inválida da IA, geração e leitura do PDF.
 - **48 testes ponta a ponta:** envio (inclusive arquivo de 51 MB recusado), análise,

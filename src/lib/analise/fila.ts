@@ -9,6 +9,7 @@
  *   O progresso fica salvo e a análise continua no dia seguinte.
  * - Cota zero ("limit: 0"): o modelo não está no plano grátis; sobe na hora
  *   (esperar não resolve; a tela pede para trocar de modelo).
+ * - Consulta que passou do tempo limite (ErroDemorou): tenta de novo uma vez, na hora.
  * - Outros erros (chave inválida, pedido errado): sobem sem nova tentativa.
  */
 
@@ -41,6 +42,10 @@ export async function comNovaTentativa<T>(
       return await fn();
     } catch (erro) {
       if (erro instanceof LimiteDiarioError) throw erro;
+      if ((erro as Error)?.name === "ErroDemorou") {
+        if (tentativa >= 2) throw erro;
+        continue;
+      }
       const status = (erro as { status?: number }).status;
       const mensagem = String((erro as Error)?.message ?? "");
       if (status === 429 && semCotaNoGratis(mensagem)) throw erro;

@@ -35,7 +35,15 @@ export interface ConfigGemini {
   uso?: RegistroUso;
   /** Onde fica anotado o PDF já enviado ao Google, por arquivo (ver enviosGemini.ts). */
   envios?: GuardaEnvios;
+  /** Tempo máximo de cada consulta da análise, em ms (padrão: LIMITES_ANALISE_MS). */
+  limitesMs?: Partial<Record<keyof Analisador, number>>;
 }
+
+/**
+ * Tempo máximo de cada consulta da análise. A leitura das esquadrias é a mais longa
+ * (resposta grande); sem limite, um pedido que o Google não devolve travava a tela.
+ */
+const LIMITES_ANALISE_MS: Record<keyof Analisador, number> = { mapear: 180_000, extrair: 300_000, localizar: 180_000 };
 
 /** PDF já enviado ao Files API do Google. */
 export interface EnvioGemini {
@@ -302,12 +310,13 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   }
 
   const pedidor = criarPedidorGemini(config, ai);
-  const pedir = (partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal) =>
-    pedidor({ contents: createUserContent([...partes, texto]), schema, sinal });
+  const limites = { ...LIMITES_ANALISE_MS, ...config.limitesMs };
+  const pedir = (operacao: keyof Analisador, partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal) =>
+    pedidor({ contents: createUserContent([...partes, texto]), schema, sinal, limiteMs: limites[operacao] });
 
   return {
     async mapear(entrada, sinal) {
-      return pedir(await partesDosArquivos(entrada, sinal), instrucaoMapa(entrada.arquivos), mapaSchema, sinal);
+      return pedir("mapear", await partesDosArquivos(entrada, sinal), instrucaoMapa(entrada.arquivos), mapaSchema, sinal);
     },
 
     async extrair(entrada, bloco, sinal) {
@@ -316,6 +325,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
       const ids = new Set([...bloco.paginas, ...bloco.contexto].map((p) => p.arquivoId));
       const doBloco = { ...entrada, arquivos: entrada.arquivos.filter((a) => ids.has(a.id)) };
       return pedir(
+        "extrair",
         await partesDosArquivos(doBloco, sinal),
         instrucaoExtracao(doBloco.arquivos, bloco, entrada.medidasTipicas, entrada.correcoes, entrada.memorias),
         extracaoSchema,
@@ -331,7 +341,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
           createPartFromBase64(await paraBase64(pagina.imagem), pagina.imagem.type || "image/webp"),
         ]),
       );
-      return pedir(partes.flat(), instrucaoLocalizar(lote.map((p) => p.codigos)), caixasSchema, sinal);
+      return pedir("localizar", partes.flat(), instrucaoLocalizar(lote.map((p) => p.codigos)), caixasSchema, sinal);
     },
   };
 }

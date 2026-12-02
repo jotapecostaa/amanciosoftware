@@ -77,4 +77,14 @@ describe("comNovaTentativa", () => {
     ).rejects.toMatchObject({ status: 429 });
     expect(chamadas).toBe(3);
   });
+
+  it("consulta que passou do tempo limite: tenta de novo uma vez, sem esperar; de novo, sobe o erro", async () => {
+    const demorou = () => Object.assign(new Error("O Google não respondeu em 300 s."), { name: "ErroDemorou" });
+    let chamadas = 0;
+    expect(await comNovaTentativa(async () => (++chamadas === 1 ? Promise.reject(demorou()) : "ok"))).toBe("ok");
+    expect(chamadas).toBe(2);
+    chamadas = 0;
+    await expect(comNovaTentativa(async () => (chamadas++, Promise.reject(demorou())))).rejects.toMatchObject({ name: "ErroDemorou" });
+    expect(chamadas).toBe(2);
+  });
 });
