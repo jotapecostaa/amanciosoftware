@@ -76,7 +76,15 @@ REGRAS — siga todas:
    d) medida típica do tipo e ambiente (tabela da Amancio: largura × altura e altura padrão):
 ${listaMedidas(medidas)}
    Nível d) é confiança "baixa" e OBRIGA faixa [mínimo, máximo] (duas medidas). Sem base nenhuma: status "conferir".
-5. Quantidade: do quadro de esquadrias; sem quadro, conte na planta (estimado, base "contagem na planta").
+5. Quantidade: do quadro de esquadrias; sem quadro (ou quadro sem coluna de quantidade), conte os rótulos na planta
+   (estimado, base "contagem na planta"). Com quadro, confira com a contagem na planta; se não bater, fique com o quadro
+   e escreva a contagem da planta em observacoesWVetro.
+5b. AMBIENTE vem da PLANTA BAIXA, não do quadro: ache cada rótulo do código (o círculo ou etiqueta J1, P2...) e veja
+   em que ambiente ele está, com o nome escrito na planta. O mesmo código em vários ambientes: liste TODOS, separados
+   por vírgula, com a contagem entre parênteses quando repetir ("Quarto 01, Quarto 02"; "Expedição (2), Sala de Higienização").
+   Na parede entre dois ambientes: janela fica no ambiente interno; porta, no ambiente para onde ela abre.
+   Status "confirmado" quando leu o rótulo e o nome do ambiente na planta (trecho = nome do ambiente); "estimado" se
+   deduziu pela posição; "conferir" só se não há planta com o rótulo.
 6. tipo: janela, porta_giro, porta_correr, porta_janela, maxim_ar, basculante, fachada ou outro.
    modelo: ANALISE O DESENHO como um orçamentista experiente, não encaixe em padrão. Olhe a vista/elevação/detalhe
    da esquadria (e a planta, o corte e a legenda) e escreva o modelo NO FORMATO DO W.VETRO: o modelo base (tipologia +

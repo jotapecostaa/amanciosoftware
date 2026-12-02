@@ -33,4 +33,11 @@ describe("instrucaoExtracao", () => {
   it("sem tabela, usa a de fábrica", () => {
     expect(instrucaoExtracao(arquivos, bloco)).toContain("Porta de giro: 700–900 × 2.100 mm");
   });
+
+  it("ambiente vem da planta, com todos os ambientes do código (teste real: vinha vazio quando o código se repetia)", () => {
+    const texto = instrucaoExtracao(arquivos, bloco);
+    expect(texto).toMatch(/AMBIENTE/);
+    expect(texto).toContain("Quarto 01, Quarto 02");
+    expect(texto).toContain("Expedição (2)");
+  });
 });

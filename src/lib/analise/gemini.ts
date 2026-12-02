@@ -12,7 +12,7 @@
  * O PDF enviado fica anotado (`envios`): na próxima rodada (Continuar, Tentar de novo)
  * ele é conferido no Google com `files.get` e reaproveitado, sem subir de novo.
  */
-import { GoogleGenAI, ThinkingLevel, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
+import { GoogleGenAI, MediaResolution, ThinkingLevel, createPartFromBase64, createPartFromUri, createUserContent, type ContentListUnion, type Part } from "@google/genai";
 import type { z } from "zod";
 import { blobParaBase64 as paraBase64 } from "../arquivos/base64";
 import { explicarErroGemini, type ErroGemini } from "./errosGemini";
@@ -31,6 +31,8 @@ export interface ConfigGemini {
   aoTrocarModelo?: (modelo: string) => void;
   /** Esperas antes de tentar de novo o MESMO modelo lotado (503). Padrão: 5 s e 15 s. */
   esperasLotadoMs?: number[];
+  /** Quanto tempo um modelo lotado fica no fim da fila (padrão: DESCANSO_LOTADO_MS). */
+  descansoLotadoMs?: number;
   /** Avisado a cada consulta respondida e a cada erro de cota (uso do dia em Ajustes). */
   uso?: RegistroUso;
   /** Onde fica anotado o PDF já enviado ao Google, por arquivo (ver enviosGemini.ts). */
@@ -64,6 +66,13 @@ function avisarCota(uso: RegistroUso | undefined, modelo: string, erro: unknown)
 
 /** O 503 "high demand" costuma passar em segundos: insiste no modelo bom antes de trocar. */
 const ESPERAS_LOTADO_MS = [5_000, 15_000];
+
+/**
+ * Modelo que seguiu lotado depois das esperas vai para o fim da fila por este tempo.
+ * Teste real (12/2026): o 503 do Google leva de 35 a 75 s para voltar; insistir no
+ * lotado a cada consulta somava minutos por parte e a análise parecia travada.
+ */
+const DESCANSO_LOTADO_MS = 5 * 60_000;
 
 const TEMPO_MAXIMO_PROCESSAMENTO_MS = 120_000;
 
@@ -167,6 +176,11 @@ export interface PedidoGemini {
   sinal?: AbortSignal;
   /** Conversa (Deca): pouco raciocínio antes de responder. Os Gemini 3 pensam muito por padrão (lento para chat). */
   rapido?: boolean;
+  /**
+   * Páginas em resolução alta (o dobro de tokens por página). Teste real: no padrão, uma
+   * folha A1 vira ~560 tokens e os rótulos J1/P2 da planta somem (ambiente errado).
+   */
+  altaResolucao?: boolean;
   /** Tempo máximo de cada tentativa, em ms. Passou: ErroDemorou. */
   limiteMs?: number;
   /** Avisado antes de esperar para tentar de novo um modelo lotado (modelo, espera em ms). */
@@ -188,24 +202,34 @@ const aceitaNivelDeRaciocinio = (modelo: string) => Number(/^gemini-(\d+)/.exec(
  * Faz pedidos com a cadeia de modelos (escolhido + reservas da chave). Devolve o JSON
  * (ou null se não for JSON). Qualidade primeiro:
  *  - lotado (503): espera e tenta de novo o mesmo modelo; persistindo, usa a próxima
- *    reserva Flash só nesta chamada (a seguinte volta ao melhor modelo);
+ *    reserva Flash, e o lotado vai para o fim da fila por alguns minutos (DESCANSO_LOTADO_MS);
  *  - sem cota / inexistente / cota do dia: descarta o modelo neste pedidor.
  * Todos falharam: sobe o erro que importa (lotado, ou o do modelo escolhido).
  * Usado pela análise dos projetos e pelo Deca.
  */
-export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo" | "aoTrocarModelo" | "esperasLotadoMs" | "uso">, ai = new GoogleGenAI({ apiKey: config.chave })) {
+export function criarPedidorGemini(
+  config: Pick<ConfigGemini, "chave" | "modelo" | "aoTrocarModelo" | "esperasLotadoMs" | "descansoLotadoMs" | "uso">,
+  ai = new GoogleGenAI({ apiKey: config.chave }),
+) {
   const esperas = config.esperasLotadoMs ?? ESPERAS_LOTADO_MS;
+  const descanso = config.descansoLotadoMs ?? DESCANSO_LOTADO_MS;
+  /** Modelo lotado → até quando fica no fim da fila. */
+  const lotadoAte = new Map<string, number>();
+  const descansando = (m: string) => (lotadoAte.get(m) ?? 0) > Date.now();
   /** Escolhido + reservas da chave (montada uma vez, na primeira consulta). */
   let cadeia: Promise<string[]> | undefined;
   /** Modelos que não servem aqui (sem cota, inexistente, cota do dia no fim) e o erro de cada. */
   const descartados = new Map<string, unknown>();
 
-  return async function pedir({ contents, schema, sistema, sinal, rapido, limiteMs, aoEsperar }: PedidoGemini): Promise<unknown> {
+  return async function pedir({ contents, schema, sistema, sinal, rapido, altaResolucao, limiteMs, aoEsperar }: PedidoGemini): Promise<unknown> {
     cadeia ??= montarCadeia(ai, config.modelo);
     const todos = await cadeia;
     const erros: unknown[] = todos.filter((m) => descartados.has(m)).map((m) => descartados.get(m));
-    for (const [i, modelo] of todos.filter((m) => !descartados.has(m)).entries()) {
-      const tentativas = i === 0 && modelo === config.modelo ? esperas.length + 1 : 2;
+    const uteis = todos.filter((m) => !descartados.has(m));
+    const ordem = [...uteis.filter((m) => !descansando(m)), ...uteis.filter(descansando)];
+    for (const modelo of ordem) {
+      // Só o escolhido, fora do descanso, ganha as esperas; os outros têm 2 tentativas.
+      const tentativas = modelo === config.modelo && !descansando(modelo) ? esperas.length + 1 : 2;
       for (let t = 0; t < tentativas; t++) {
         const relogio = limiteMs ? AbortSignal.timeout(limiteMs) : undefined;
         try {
@@ -217,6 +241,7 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
               responseJsonSchema: paraJsonSchema(schema),
               ...(sistema && { systemInstruction: sistema }),
               ...(rapido && aceitaNivelDeRaciocinio(modelo) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
+              ...(altaResolucao && { mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH }),
               abortSignal: relogio ? (sinal ? AbortSignal.any([sinal, relogio]) : relogio) : sinal,
             },
           });
@@ -233,8 +258,10 @@ export function criarPedidorGemini(config: Pick<ConfigGemini, "chave" | "modelo"
             erros.push(erro);
             break;
           }
-          if (t === tentativas - 1) erros.push(erro);
-          else {
+          if (t === tentativas - 1) {
+            erros.push(erro);
+            lotadoAte.set(modelo, Date.now() + descanso);
+          } else {
             const espera = esperas[Math.min(t, esperas.length - 1)] ?? 0;
             aoEsperar?.(modelo, espera);
             await new Promise((r) => setTimeout(r, espera));
@@ -312,7 +339,7 @@ export function criarAnalisadorGemini(config: ConfigGemini): Analisador {
   const pedidor = criarPedidorGemini(config, ai);
   const limites = { ...LIMITES_ANALISE_MS, ...config.limitesMs };
   const pedir = (operacao: keyof Analisador, partes: Part[], texto: string, schema: z.ZodType, sinal?: AbortSignal) =>
-    pedidor({ contents: createUserContent([...partes, texto]), schema, sinal, limiteMs: limites[operacao] });
+    pedidor({ contents: createUserContent([...partes, texto]), schema, sinal, limiteMs: limites[operacao], altaResolucao: operacao !== "mapear" });
 
   return {
     async mapear(entrada, sinal) {

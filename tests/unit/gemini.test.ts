@@ -148,14 +148,40 @@ describe("criarAnalisadorGemini", () => {
     expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash"]);
   });
 
-  it("lotado depois das esperas: usa outro Flash e na próxima consulta volta ao melhor", async () => {
+  it("lotado depois das esperas: usa outro Flash e as próximas consultas vão direto nele (teste real: cada 503 leva até 75 s)", async () => {
     generateContent.mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
     const trocas: string[] = [];
     const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera, aoTrocarModelo: (m) => trocas.push(m) });
     await ia.extrair(entrada, bloco);
     await ia.extrair(entrada, bloco);
-    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.8-flash"]);
-    expect(trocas).toEqual(["gemini-3.6-flash"]);
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.6-flash"]);
+    expect(trocas).toEqual(["gemini-3.6-flash", "gemini-3.6-flash"]);
+  });
+
+  it("passado o descanso do lotado, volta ao modelo escolhido (o melhor)", async () => {
+    generateContent.mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera, descansoLotadoMs: 0 });
+    await ia.extrair(entrada, bloco);
+    await ia.extrair(entrada, bloco);
+    expect(generateContent.mock.calls.map((c) => c[0].model).at(-1)).toBe("gemini-3.8-flash");
+  });
+
+  it("todos lotados e no descanso: ninguém some da fila, tenta na ordem normal (sem as esperas longas)", async () => {
+    generateContent.mockRejectedValue(cheio());
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash", ...semEspera });
+    await expect(ia.extrair(entrada, bloco)).rejects.toMatchObject({ status: 503 });
+    generateContent.mockClear();
+    generateContent.mockRejectedValueOnce(cheio()).mockRejectedValueOnce(cheio()).mockResolvedValue({ text: '{"itens":[]}' });
+    expect(await ia.extrair(entrada, bloco)).toEqual({ itens: [] });
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.6-flash"]);
+  });
+
+  it("extrair e localizar leem em resolução alta (rótulos J1/P2 são pequenos); o mapa não precisa", async () => {
+    const ia = criarAnalisadorGemini({ chave: "k", modelo: "gemini-3.8-flash" });
+    await ia.mapear(entrada);
+    await ia.extrair(entrada, bloco);
+    await ia.localizar([{ pagina: entrada.paginas[0]!, codigos: ["J1"] }]);
+    expect(generateContent.mock.calls.map((c) => c[0].config.mediaResolution)).toEqual([undefined, "MEDIA_RESOLUTION_HIGH", "MEDIA_RESOLUTION_HIGH"]);
   });
 
   it("nunca cai para o Flash-Lite (menos preciso); todos cheios: sobe o 503 para a fila", async () => {
