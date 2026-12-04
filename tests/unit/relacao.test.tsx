@@ -44,6 +44,18 @@ describe("gerarRelacaoPdf", () => {
     expect(texto).toMatch(/estimado/i);
   }, 30_000);
 
+  it("mostra a cor da esquadria e se a persiana é motorizada ou manual", async () => {
+    const itens = [
+      esquadria({ codigo: campoOk("J01"), acabamento: campoOk("Preto fosco"), persiana: campoOk<"sim" | "nao">("sim"), modelo: campoOk("JANELA DE CORRER 02 FOLHAS | PERSIANA INTEGRADA MOTORIZADA") }),
+      esquadria({ codigo: campoOk("J02"), persiana: campoOk<"sim" | "nao">("sim"), observacoesWVetro: "persiana com acionamento manual por fita" }),
+    ];
+    const texto = await textoDoPdf(await gerarRelacaoPdf(projeto, itens, new Map(), "public/marca/logo-amancio.png"));
+    expect(texto).toContain("COR");
+    expect(texto).toContain("Preto fosco");
+    expect(texto).toMatch(/Sim motorizada/);
+    expect(texto).toMatch(/Sim manual/);
+  }, 30_000);
+
   it("nome do arquivo com nº do orçamento e cliente sem acento", () => {
     expect(nomeArquivoRelacao({ ...projeto, cliente: "José & Filhos Ltda." })).toBe("relacao-2026-001-jose-filhos-ltda.pdf");
     expect(nomeArquivoRelacao({ ...projeto, numeroOrcamento: "" })).toBe("relacao-cliente-teste.pdf");

@@ -53,4 +53,13 @@ describe("instrucaoExtracao", () => {
     expect(texto).not.toContain('(estimado, base "contagem na planta")');
     expect(texto).toMatch(/parede entre dois ambientes, pequeno demais[\s\S]{0,80}"estimado"/);
   });
+  it("2ª leva de erros reais: madeira não vira amadeirado, preenchimento no modelo, grade da fachada, acionamento da persiana", () => {
+    const texto = instrucaoExtracao(arquivos, bloco);
+    expect(texto).toMatch(/amadeirad[\s\S]{0,200}só quando/i);
+    expect(texto).toMatch(/MDF/);
+    expect(texto).toContain("VENEZIANA");
+    expect(texto).toContain("RIPADO");
+    expect(texto).toContain("02 COLUNAS X 05 LINHAS");
+    expect(texto).toContain("PERSIANA INTEGRADA MOTORIZADA");
+  });
 });

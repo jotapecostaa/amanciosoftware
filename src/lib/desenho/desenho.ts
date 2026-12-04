@@ -1,8 +1,10 @@
 /**
  * Desenho do modelo no estilo do W.Vetro (vista de frente), em SVG:
  *  - quadro cinza, vidro azul-claro, "F" nas partes fixas;
- *  - setas nas folhas de correr, V no maxim-ar (dobradiça em cima), linhas no basculante,
- *    triângulo na porta/janela de giro, lâminas na veneziana, caixa da persiana;
+ *  - setas nas folhas de correr, V no maxim-ar (cantos de cima até o meio de baixo), linhas no basculante,
+ *    triângulo na porta/janela de giro, caixa da persiana;
+ *  - preenchimento: vidro, veneziana (lâminas), ripado (réguas em pé), lambri (réguas deitadas), chapa;
+ *  - fachada/pele de vidro em grade de módulos (sem nº escrito: módulos de ~1 m pela medida);
  *  - bandeira em cima e peitoril embaixo, em módulos;
  *  - cotas de largura e altura (só quando há medida: sem medida não inventa número).
  * Proporção pela medida real. Usado na revisão (como imagem) e no PDF (convertido em PNG).
@@ -10,7 +12,7 @@
 import { modeloWVetro } from "../dominio/modeloWVetro";
 import type { Esquadria, Medida } from "../dominio/tipos";
 import { mm } from "../formatos";
-import { lerComposicao, type Abertura, type Composicao } from "./composicao";
+import { lerComposicao, type Abertura, type Composicao, type Preenchimento } from "./composicao";
 
 const COR = {
   quadro: "#8b939c",
@@ -18,6 +20,7 @@ const COR = {
   vidro: "#cfe9f7",
   vidroTraco: "#6b7280",
   veneziana: "#d6dadf",
+  chapa: "#c3c8ce",
   tinta: "#1f2937",
   cota: "#374151",
 };
@@ -33,12 +36,16 @@ type Conteudo = "fixo" | "seta-dir" | "seta-esq" | "seta-dupla" | "maxim" | "bas
 
 const n = (v: number) => Math.round(v * 10) / 10;
 
-function vidro(c: Caixa, veneziana: boolean): string {
-  const base = `<rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h)}" fill="${veneziana ? COR.veneziana : COR.vidro}" stroke="${COR.vidroTraco}" stroke-width="0.8"/>`;
-  if (!veneziana) return base;
-  const laminas: string[] = [];
-  for (let y = c.y + 3; y < c.y + c.h - 1; y += 3) laminas.push(`<path d="M${n(c.x + 1)} ${n(y)}H${n(c.x + c.w - 1)}" stroke="${COR.vidroTraco}" stroke-width="0.4"/>`);
-  return base + laminas.join("");
+/** Fundo da folha com o preenchimento: lâminas (veneziana), réguas em pé (ripado), réguas deitadas (lambri). */
+function preencher(c: Caixa, p: Preenchimento): string {
+  const fundo = p === "vidro" ? COR.vidro : p === "chapa" ? COR.chapa : COR.veneziana;
+  const base = `<rect data-preenchimento="${p}" x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h)}" fill="${fundo}" stroke="${COR.vidroTraco}" stroke-width="0.8"/>`;
+  const passo = p === "veneziana" ? 3 : p === "ripado" ? 4 : p === "lambri" ? 5 : 0;
+  if (!passo) return base;
+  const riscos: string[] = [];
+  if (p === "ripado") for (let x = c.x + passo; x < c.x + c.w - 1; x += passo) riscos.push(`M${n(x)} ${n(c.y + 1)}V${n(c.y + c.h - 1)}`);
+  else for (let y = c.y + passo; y < c.y + c.h - 1; y += passo) riscos.push(`M${n(c.x + 1)} ${n(y)}H${n(c.x + c.w - 1)}`);
+  return `${base}<path d="${riscos.join("")}" stroke="${COR.vidroTraco}" stroke-width="0.4"/>`;
 }
 
 function seta(c: Caixa, sentido: "dir" | "esq" | "dupla"): string {
@@ -65,8 +72,8 @@ function conteudo(c: Caixa, tipo: Conteudo, ladoDobradica: "esq" | "dir" = "esq"
     case "seta-dupla":
       return seta(c, "dupla");
     case "maxim":
-      // Dobradiça em cima: as linhas encontram-se no meio do lado de cima.
-      return `<path data-parte="maxim" d="M${n(c.x)} ${n(c.y + c.h)}L${n(c.x + c.w / 2)} ${n(c.y)}L${n(c.x + c.w)} ${n(c.y + c.h)}" ${traco} stroke-dasharray="3 2"/>`;
+      // Como no W.Vetro: as linhas saem dos cantos de cima e encontram-se no meio do lado de baixo.
+      return `<path data-parte="maxim" d="M${n(c.x)} ${n(c.y)}L${n(c.x + c.w / 2)} ${n(c.y + c.h)}L${n(c.x + c.w)} ${n(c.y)}" ${traco} stroke-dasharray="3 2"/>`;
     case "basculante": {
       const linhas = [0.25, 0.5, 0.75].map((f) => `M${n(c.x)} ${n(c.y + c.h * f)}H${n(c.x + c.w)}`).join("");
       return `<path data-parte="basculante" d="${linhas}" ${traco}/>`;
@@ -109,12 +116,13 @@ function modulos(tipo: "fixa" | "fixo" | "maxim" | "basculante", quantidade: num
   return Array.from({ length: Math.max(1, Math.min(4, quantidade)) }, () => c);
 }
 
-function linha(caixa: Caixa, itens: Conteudo[], veneziana: boolean, canto: boolean): string {
+/** Uma faixa de folhas lado a lado. Veneziana só nas folhas que abrem (o fixo fica de vidro); ripado, lambri e chapa em todas. */
+function linha(caixa: Caixa, itens: Conteudo[], preenchimento: Preenchimento = "vidro", canto = false): string {
   const partes: string[] = [];
   const w = caixa.w / itens.length;
   itens.forEach((tipo, i) => {
     const folha: Caixa = { x: caixa.x + i * w + PERFIL / 2, y: caixa.y + PERFIL / 2, w: w - PERFIL, h: caixa.h - PERFIL };
-    partes.push(vidro(folha, veneziana && tipo !== "fixo"));
+    partes.push(preencher(folha, preenchimento === "veneziana" && tipo === "fixo" ? "vidro" : preenchimento));
     partes.push(conteudo(folha, tipo, i < itens.length / 2 ? "esq" : "dir"));
   });
   if (canto) {
@@ -136,6 +144,23 @@ ${texto(quadro.x + quadro.w / 2, y + 9, mm(largura))}
 <path d="M${n(x)} ${n(quadro.y)}V${n(quadro.y + quadro.h)}M${n(x - 3)} ${n(quadro.y)}h6M${n(x - 3)} ${n(quadro.y + quadro.h)}h6" ${t}/>
 ${texto(x + 9, quadro.y + quadro.h / 2, mm(altura), true)}
 </g>`;
+}
+
+/** Módulo de fachada: ~1 m quando o projeto não diz quantos (1.800 × 5.250 = 2 × 5). */
+const MODULO_FACHADA = 1000;
+
+/**
+ * Pele de vidro: linhas de módulos fixos; os maxim-ar escritos ficam numa faixa no meio da altura
+ * (o projeto raramente diz qual módulo é; a posição exata vai na observação para conferir).
+ */
+function grade(caixa: Caixa, colunas: number, linhas: number, maxim: number, preenchimento: Preenchimento): string {
+  const h = caixa.h / linhas;
+  let restantes = Math.min(maxim, colunas * linhas);
+  const primeira = Math.max(0, Math.floor((linhas - Math.ceil(restantes / colunas)) / 2));
+  return Array.from({ length: linhas }, (_, l) => {
+    const itens = Array.from({ length: colunas }, (): Conteudo => (l >= primeira && restantes-- > 0 ? "maxim" : "fixo"));
+    return linha({ x: caixa.x, y: caixa.y + l * h, w: caixa.w, h }, itens, preenchimento);
+  }).join("");
 }
 
 /** SVG do modelo. `medida` null = proporção típica e sem cotas; `comCotas` false = sem cotas (PDF, onde a medida já está escrita ao lado). */
@@ -169,9 +194,13 @@ export function desenharEsquadria(comp: Composicao, medida: Pick<Medida, "largur
     partes.push(`<rect data-parte="persiana" x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h - 1)}" fill="${COR.veneziana}" stroke="${COR.vidroTraco}" stroke-width="0.6"/>`);
   }
   const modulosDaFolha = Math.min(4, comp.folhas);
-  if (hBandeira) partes.push(linha(faixa(hBandeira), modulos(comp.bandeira!, modulosDaFolha), false, false));
-  partes.push(linha(faixa(hPrincipal), folhasPrincipais(comp), comp.veneziana, comp.canto));
-  if (hPeitoril) partes.push(linha(faixa(hPeitoril), modulos(comp.peitoril!, comp.abertura === "maxim" ? comp.folhas : modulosDaFolha), false, false));
+  if (hBandeira) partes.push(linha(faixa(hBandeira), modulos(comp.bandeira!, modulosDaFolha)));
+  if (comp.grade) {
+    const { colunas, linhas, maxim } = comp.grade;
+    const porMedida = (v: number) => Math.max(1, Math.min(12, Math.round(v / MODULO_FACHADA)));
+    partes.push(grade(faixa(hPrincipal), colunas ?? porMedida(L), linhas ?? porMedida(A), maxim, comp.preenchimento));
+  } else partes.push(linha(faixa(hPrincipal), folhasPrincipais(comp), comp.preenchimento, comp.canto));
+  if (hPeitoril) partes.push(linha(faixa(hPeitoril), modulos(comp.peitoril!, comp.abertura === "maxim" ? comp.folhas : modulosDaFolha)));
   if (cotar) partes.push(cotas(medida.largura, medida.altura, quadro));
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(largura)} ${n(altura)}" width="${n(largura * 2)}" height="${n(altura * 2)}">${partes.join("")}</svg>`;
@@ -179,7 +208,7 @@ export function desenharEsquadria(comp: Composicao, medida: Pick<Medida, "largur
 
 /** Desenho do modelo de um item: composição pelo nome do W.Vetro, proporção pela medida. */
 export function desenhoDoItem(e: Esquadria, comCotas = true): string {
-  return desenharEsquadria(lerComposicao(e.tipo.valor, modeloWVetro(e), e.persiana.valor === "sim"), e.medida.valor, comCotas);
+  return desenharEsquadria(lerComposicao(e.tipo.valor, modeloWVetro(e), e.persiana.valor === "sim", e.vidro.valor), e.medida.valor, comCotas);
 }
 
 /** O SVG como endereço de imagem (para <img>). */

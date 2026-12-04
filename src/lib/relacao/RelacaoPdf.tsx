@@ -14,6 +14,7 @@
  */
 import { Circle, Document, Image, Page, Path, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { modeloWVetro } from "../dominio/modeloWVetro";
+import { acionamentoPersiana } from "../dominio/persiana";
 import { agruparPorTipo } from "../dominio/ordem";
 import { ROTULO_TIPO, type Campo, type Esquadria, type Medida, type Projeto, type ResultadoSuprema } from "../dominio/tipos";
 import { formatarData, formatarMedida, mm, rotuloOrcamento, ROTULO_REFERENCIA } from "../formatos";
@@ -61,7 +62,7 @@ const s = StyleSheet.create({
 });
 
 /** Larguras das colunas (somam a largura útil de 786 pt). */
-const COL = { img: 86, cod: 40, amb: 88, modelo: 184, qtd: 28, med: 146, vidro: 120, pers: 50, sup: 44 };
+const COL = { img: 86, cod: 40, amb: 84, modelo: 170, qtd: 26, med: 124, vidro: 96, cor: 74, pers: 46, sup: 40 };
 
 function Marca({ c }: { c: Campo<unknown> }) {
   if (c.status === "confirmado") return null;
@@ -91,6 +92,7 @@ const ROTULO_PERSIANA = { sim: "Sim", nao: "Não" } as const;
 const sugestaoCurta = (t: string) => t.replace(/\s*\(.*$/, "");
 
 function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
+  const acionamento = acionamentoPersiana(e);
   return (
     <View style={s.linha} wrap={false}>
       <View style={{ width: COL.img, height: 54, paddingRight: 8 }}>
@@ -114,7 +116,12 @@ function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
         <Marca c={e.medida} />
       </View>
       <Celula largura={COL.vidro} c={e.vidro} valor={e.vidro.valor ?? "—"} />
-      <Celula largura={COL.pers} c={e.persiana} valor={e.persiana.valor ? ROTULO_PERSIANA[e.persiana.valor] : "Não inf."} />
+      <Celula largura={COL.cor} c={e.acabamento} valor={e.acabamento.valor ?? "—"} />
+      <View style={{ width: COL.pers, paddingRight: 4 }}>
+        <Text>{e.persiana.valor ? ROTULO_PERSIANA[e.persiana.valor] : "Não inf."}</Text>
+        {acionamento && <Text style={{ fontSize: 6.5, color: COR.suave }}>{acionamento}</Text>}
+        <Marca c={e.persiana} />
+      </View>
       <View style={{ width: COL.sup, alignItems: "center", paddingTop: 1 }}>
         <IconeSuprema r={e.suprema.resultado} />
       </View>
@@ -125,7 +132,7 @@ function Linha({ e, imagem }: { e: Esquadria; imagem?: string }) {
 function Cabecalho() {
   const titulos: [keyof typeof COL, string][] = [
     ["img", "DESENHO"], ["cod", "CÓD."], ["amb", "AMBIENTE"], ["modelo", "MODELO (W.VETRO)"], ["qtd", "QTD"], ["med", "MEDIDA (L × A)"],
-    ["vidro", "VIDRO"], ["pers", "PERSIANA"], ["sup", "SUPREMA"],
+    ["vidro", "VIDRO"], ["cor", "COR"], ["pers", "PERSIANA"], ["sup", "SUPREMA"],
   ];
   return (
     <View style={s.cabecalho} fixed={false}>

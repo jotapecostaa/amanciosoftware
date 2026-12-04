@@ -59,6 +59,9 @@ Liste as esquadrias que aparecem nessas páginas, UMA POR CÓDIGO (J01, P01, PJ0
 
 REGRAS — siga todas:
 1. Só esquadrias de ALUMÍNIO interessam. Outro material escrito (madeira, PVC, ferro): material "outro", status "confirmado", com o trecho. Material não escrito: material null, status "conferir", base "Material não informado — pode não ser alumínio". Nunca suponha alumínio.
+   Porta de madeira de verdade (madeira, MDF, laminado, semi-oca, maciça, ripado de madeira, porta pronta) é material "outro".
+   "Amadeirado" é cor/acabamento do alumínio e vale só quando o projeto escreve alumínio amadeirado (ou perfil, pintura,
+   textura amadeirada); a palavra madeira sozinha nunca vira alumínio amadeirado.
 2. Todo campo tem status:
    - "confirmado" só se está ESCRITO no projeto; preencha origem {arquivoId, pagina, trecho} com o texto exato.
    - "estimado" quando você deduz; diga a base em uma frase e a confiança (alta, media, baixa).
@@ -106,9 +109,15 @@ ${listaMedidas(medidas)}
    Conte as folhas e os fixos NO DESENHO (não suponha 2 folhas): folha com "F" ou sem seta é fixa; seta = folha de correr.
    Diga sempre o que se vê: fixos (superior, inferior, laterais), bandeira (fixa, basculante, maxim-ar), canto/90°,
    veneziana, travessas e divisões, arco, folhas móveis × fixas. O que não dá para ver: deixe fora e diga em observacoesWVetro.
+   Folha que não é de vidro: escreva o preenchimento no modelo (VENEZIANA, RIPADO, LAMBRI ou CHAPA), ex.:
+   "PORTA DE ABRIR 01 FOLHA | VENEZIANA", "PORTA PIVOTANTE 01 FOLHA | RIPADO". Sem isso o desenho sai de vidro.
+   Fachada/pele de vidro: conte os módulos no desenho e escreva a grade e os que abrem, ex.:
+   "FACHADA PELE DE VIDRO | 02 COLUNAS X 05 LINHAS | 02 MÓDULOS MAXIM-AR" (sem maxim-ar: não escreva maxim-ar).
    Se o modelo foi deduzido do desenho (sem texto escrito), status "estimado" com base "leitura da elevação".
-7. vidro e acabamento: como escrito; sem informação, "conferir".
+7. vidro e acabamento (a COR da esquadria: branco, preto, bronze, amadeirado...): como escrito; sem informação, "conferir".
 8. persiana integrada: "sim" ou "nao" só se o projeto disser; senão valor null, status "conferir", base "Não informado no projeto".
+   Com persiana, diga o acionamento escrito no modelo: "| PERSIANA INTEGRADA MOTORIZADA" (motor, automatizada, elétrica)
+   ou "| PERSIANA INTEGRADA MANUAL" (fita, manivela). Acionamento não escrito: só "| PERSIANA INTEGRADA" e avise em observacoesWVetro.
 9. imagem: "projeto" se existe um desenho (vista, elevação ou detalhe) dessa esquadria; aponte a página em imagem.origem. Sem desenho: "ilustrativa".
 10. observacoesWVetro: dicas curtas para lançar no W.Vetro (sentido de abertura, lado do fixo, medidas de cada parte, o que conferir).
 11. Não invente códigos, ambientes nem medidas. Na dúvida, "conferir".${textoDasCorrecoes(correcoes)}${textoDasMemorias(memorias)}`;
